@@ -4169,15 +4169,15 @@ function clearSheetCache() {
   inFlightSheets.clear();
 }
 
-async function fetchWithBackoff(url, retries = 3, baseDelayMs = 1500) {
+async function fetchWithBackoff(url, retries = 4, baseDelayMs = 4000) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     const res = await fetch(url);
-    const body = await res.json();
+    const body = await res.json().catch(() => ({}));
     if (res.ok) return { ok: true, status: res.status, body };
 
     if (res.status === 429 && attempt < retries) {
-      const waitMs = baseDelayMs * Math.pow(2, attempt) + Math.floor(Math.random() * 400);
-      console.warn(`[AURUM] 429 rate limit, retrying in ${waitMs}ms (${attempt + 1}/${retries})...`);
+      const waitMs = baseDelayMs * Math.pow(1.7, attempt) + Math.floor(Math.random() * 800);
+      console.warn(`[AURUM] 429 rate limit, retrying in ${Math.round(waitMs)}ms (${attempt + 1}/${retries})...`);
       await new Promise(r => setTimeout(r, waitMs));
       continue;
     }
@@ -4197,11 +4197,22 @@ async function fetchSheetBatch(tabNames) {
     if (!result.ok) {
       const msg = result.body?.error?.message || `HTTP ${result.status}`;
       console.error(`[AURUM] fetchSheetBatch → ${result.status}: ${msg}`);
-      const fallbackMap = {};
-      for (const tab of tabNames) {
-        fallbackMap[tab] = await fetchSheet(tab);
+
+      // Only do per-tab fallback on 400/404 (e.g. bad tab name), NOT on 429 quota exhaustion
+      if (result.status === 400 || result.status === 404) {
+        const fallbackMap = {};
+        for (const tab of tabNames) {
+          fallbackMap[tab] = await fetchSheet(tab);
+        }
+        return fallbackMap;
       }
-      return fallbackMap;
+
+      // Return any cached tabs we already have
+      const cachedMap = {};
+      for (const tab of tabNames) {
+        cachedMap[tab] = sheetCache.has(tab) ? sheetCache.get(tab).rows : [];
+      }
+      return cachedMap;
     }
 
     const valueRanges = result.body.valueRanges || [];
@@ -4218,11 +4229,11 @@ async function fetchSheetBatch(tabNames) {
     return out;
   } catch (e) {
     console.error('[AURUM] fetchSheetBatch network error:', e);
-    const fallbackMap = {};
+    const cachedMap = {};
     for (const tab of tabNames) {
-      fallbackMap[tab] = await fetchSheet(tab);
+      cachedMap[tab] = sheetCache.has(tab) ? sheetCache.get(tab).rows : [];
     }
-    return fallbackMap;
+    return cachedMap;
   }
 }
 
