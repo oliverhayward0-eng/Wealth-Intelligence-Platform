@@ -8746,7 +8746,7 @@ async function pgRunAnalysis() {
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 8000, stream: true, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 8000, stream: true, messages: [{ role: 'user', content: prompt }] }),
     });
 
     if (!res.ok) {
@@ -9540,7 +9540,7 @@ Keep it sharp, quantified, and actionable. Every sentence must earn its place.`;
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-4-6',
         max_tokens: 4000,
         stream: true,
         messages: [{ role: 'user', content: prompt }],
@@ -11022,7 +11022,7 @@ async function csAuditOne(ticker) {
         'anthropic-dangerous-direct-browser-access': 'true',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-4-6',
         max_tokens: csMode === 'deep' ? 3000 : 1500,
         tools: [{ type: 'web_search_20250305', name: 'web_search' }],
         messages: [{ role: 'user', content: prompt }],
@@ -13218,7 +13218,7 @@ async function opexFetch() {
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 1200, tools: [{ type: 'web_search_20250305', name: 'web_search' }], messages: [{ role: 'user', content: prompt }] }) });
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 1200, tools: [{ type: 'web_search_20250305', name: 'web_search' }], messages: [{ role: 'user', content: prompt }] }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error?.message || 'HTTP ' + res.status);
     const txt = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
