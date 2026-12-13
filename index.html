@@ -4157,29 +4157,113 @@ window.onload = function() {
 };
 
 // ═══════════════════════════════════════════════
-// DATA LOADING — ROBUST VERSION
+// DATA LOADING — ROBUST VERSION (BATCH + CACHE + 429 RETRY)
 // ═══════════════════════════════════════════════
 const diagLog = [];
+const sheetCache = new Map();       // tabName -> { ts, rows }
+const inFlightSheets = new Map();   // tabName -> Promise<Array>
+const SHEET_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-async function fetchSheet(tabName) {
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(tabName)}?key=${API_KEY}`;
-  try {
+function clearSheetCache() {
+  sheetCache.clear();
+  inFlightSheets.clear();
+}
+
+async function fetchWithBackoff(url, retries = 3, baseDelayMs = 1500) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
     const res = await fetch(url);
     const body = await res.json();
-    if (!res.ok) {
-      const msg = body?.error?.message || `HTTP ${res.status}`;
-      diagLog.push({ tab: tabName, ok: false, status: res.status, msg });
-      console.error(`[AURUM] fetchSheet(${tabName}) → ${res.status}: ${msg}`);
-      return [];
+    if (res.ok) return { ok: true, status: res.status, body };
+
+    if (res.status === 429 && attempt < retries) {
+      const waitMs = baseDelayMs * Math.pow(2, attempt) + Math.floor(Math.random() * 400);
+      console.warn(`[AURUM] 429 rate limit, retrying in ${waitMs}ms (${attempt + 1}/${retries})...`);
+      await new Promise(r => setTimeout(r, waitMs));
+      continue;
     }
-    const rows = body.values || [];
-    diagLog.push({ tab: tabName, ok: true, status: res.status, rows: rows.length, headers: rows[0] || [] });
-    return rows;
-  } catch(e) {
-    diagLog.push({ tab: tabName, ok: false, status: 'NETWORK', msg: e.message });
-    console.error(`[AURUM] fetchSheet(${tabName}) network error:`, e);
-    return [];
+
+    return { ok: false, status: res.status, body };
   }
+}
+
+async function fetchSheetBatch(tabNames) {
+  const rangesParam = tabNames
+    .map(t => `ranges=${encodeURIComponent(t)}`)
+    .join('&');
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values:batchGet?${rangesParam}&key=${API_KEY}`;
+
+  try {
+    const result = await fetchWithBackoff(url);
+    if (!result.ok) {
+      const msg = result.body?.error?.message || `HTTP ${result.status}`;
+      console.error(`[AURUM] fetchSheetBatch → ${result.status}: ${msg}`);
+      const fallbackMap = {};
+      for (const tab of tabNames) {
+        fallbackMap[tab] = await fetchSheet(tab);
+      }
+      return fallbackMap;
+    }
+
+    const valueRanges = result.body.valueRanges || [];
+    const out = {};
+    const now = Date.now();
+
+    tabNames.forEach((tab, idx) => {
+      const rows = (valueRanges[idx] && valueRanges[idx].values) || [];
+      out[tab] = rows;
+      sheetCache.set(tab, { ts: now, rows });
+      diagLog.push({ tab, ok: true, status: 200, rows: rows.length, headers: rows[0] || [] });
+    });
+
+    return out;
+  } catch (e) {
+    console.error('[AURUM] fetchSheetBatch network error:', e);
+    const fallbackMap = {};
+    for (const tab of tabNames) {
+      fallbackMap[tab] = await fetchSheet(tab);
+    }
+    return fallbackMap;
+  }
+}
+
+async function fetchSheet(tabName, forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && sheetCache.has(tabName)) {
+    const cached = sheetCache.get(tabName);
+    if (now - cached.ts < SHEET_CACHE_TTL_MS) {
+      return cached.rows;
+    }
+  }
+
+  if (inFlightSheets.has(tabName)) {
+    return inFlightSheets.get(tabName);
+  }
+
+  const reqPromise = (async () => {
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(tabName)}?key=${API_KEY}`;
+    try {
+      const result = await fetchWithBackoff(url);
+      if (!result.ok) {
+        const msg = result.body?.error?.message || `HTTP ${result.status}`;
+        diagLog.push({ tab: tabName, ok: false, status: result.status, msg });
+        console.error(`[AURUM] fetchSheet(${tabName}) → ${result.status}: ${msg}`);
+        return sheetCache.has(tabName) ? sheetCache.get(tabName).rows : [];
+      }
+      const rows = result.body.values || [];
+      sheetCache.set(tabName, { ts: Date.now(), rows });
+      diagLog.push({ tab: tabName, ok: true, status: result.status, rows: rows.length, headers: rows[0] || [] });
+      return rows;
+    } catch (e) {
+      diagLog.push({ tab: tabName, ok: false, status: 'NETWORK', msg: e.message });
+      console.error(`[AURUM] fetchSheet(${tabName}) network error:`, e);
+      return sheetCache.has(tabName) ? sheetCache.get(tabName).rows : [];
+    } finally {
+      inFlightSheets.delete(tabName);
+    }
+  })();
+
+  inFlightSheets.set(tabName, reqPromise);
+  return reqPromise;
 }
 
 // Normalise header: lowercase, strip spaces/special chars, convert spaces→underscore
@@ -4206,30 +4290,29 @@ function toNum(v) {
   return parseFloat(cleaned) || 0;
 }
 
-async function loadData() {
+async function loadData(forceRefresh = false) {
   diagLog.length = 0;
+  if (forceRefresh) clearSheetCache();
   document.getElementById('loading-error').style.display = 'none';
 
   try {
-    updateLoadingStatus('Connecting to Google Sheets...');
-    const incomeRaw   = await fetchSheet('Income');
-    updateLoadingStatus('Fetching expenses...');
-    const expensesRaw = await fetchSheet('Expenses');
-    updateLoadingStatus('Fetching assets...');
-    const assetsRaw   = await fetchSheet('Assets');
-    updateLoadingStatus('Fetching net worth history...');
-    const nwRaw       = await fetchSheet('NetWorth');
-    updateLoadingStatus('Fetching investments...');
-    const investRaw   = await fetchSheet('Investments');
-    updateLoadingStatus('Fetching index benchmarks...');
-    const indexRaw       = await fetchSheet("Index's");
-    updateLoadingStatus('Fetching market pulse...');
-    const marketPulseRaw = await fetchSheet('MARKET_PULSE');
-    updateLoadingStatus('Fetching constants...');
-    const constantsRaw   = await fetchSheet('CONSTANTS');
-    const marginRaw      = await fetchSheet('Margin');
-    updateLoadingStatus('Fetching warrants...');
-    const warrantsRaw    = await fetchSheet('Warrants');
+    updateLoadingStatus('Connecting to Google Sheets (batch)...');
+    const coreTabs = [
+      'Income', 'Expenses', 'Assets', 'NetWorth', 'Investments',
+      "Index's", 'MARKET_PULSE', 'CONSTANTS', 'Margin', 'Warrants'
+    ];
+    const batch = await fetchSheetBatch(coreTabs);
+
+    const incomeRaw      = batch['Income']       || [];
+    const expensesRaw    = batch['Expenses']     || [];
+    const assetsRaw      = batch['Assets']       || [];
+    const nwRaw          = batch['NetWorth']     || [];
+    const investRaw      = batch['Investments']  || [];
+    const indexRaw       = batch["Index's"]      || [];
+    const marketPulseRaw = batch['MARKET_PULSE'] || [];
+    const constantsRaw   = batch['CONSTANTS']    || [];
+    const marginRaw      = batch['Margin']       || [];
+    const warrantsRaw    = batch['Warrants']     || [];
 
     sheetData.income      = parseRows(incomeRaw);
     sheetData.expenses    = parseRows(expensesRaw);
@@ -4319,7 +4402,6 @@ function updateLoadingStatus(msg) {
   const el = document.getElementById('loading-status');
   if (el) el.textContent = msg;
 }
-
 // ═══════════════════════════════════════════════
 // SETUP SCREEN DIAGNOSTICS
 // ═══════════════════════════════════════════════
