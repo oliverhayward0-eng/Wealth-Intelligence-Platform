@@ -9615,13 +9615,85 @@ let meBreadth = null;   // % of Nasdaq-100 stocks above their 50-day SMA, read f
 // NasdaqStocksAbove50 tab .. % of Nasdaq-100 above 50-DMA (G2), per-stock flags (A:E)
 // No Anthropic API / web search is used for this tab any more.
 // ═══════════════════════════════════════════════
-async function meSheetRange(a1) {
-  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + encodeURIComponent(a1) + '?key=' + API_KEY + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER';
-  let res; try { res = await fetch(url); } catch (e) { throw new Error('Network error reading ' + a1.split('!')[0] + ': ' + e.message); }
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error('Could not read the ' + a1.split('!')[0] + ' tab: ' + ((j.error && j.error.message) || 'HTTP ' + res.status) + '. Check the tab name is exact and the sheet is shared "Anyone with the link".');
-  return j.values || [];
+const meRangeCache = new Map();     // a1 -> { ts, values }
+const meRangeInFlight = new Map();  // a1 -> Promise<Array>
+const ME_RANGE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+if (typeof fetchWithBackoff !== 'function') {
+  async function fetchWithBackoff(url, retries = 3, baseDelayMs = 1500) {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const res = await fetch(url);
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) return { ok: true, status: res.status, body };
+
+      if (res.status === 429 && attempt < retries) {
+        const waitMs = baseDelayMs * Math.pow(2, attempt) + Math.floor(Math.random() * 400);
+        console.warn(`[AURUM] 429 rate limit, retrying in ${waitMs}ms (${attempt + 1}/${retries})...`);
+        await new Promise(r => setTimeout(r, waitMs));
+        continue;
+      }
+
+      return { ok: false, status: res.status, body };
+    }
+  }
 }
+
+async function meSheetRange(a1, forceRefresh = false) {
+  const key = String(a1 || '').trim();
+  const tabName = key.split('!')[0];
+  const now = Date.now();
+
+  if (!forceRefresh && meRangeCache.has(key)) {
+    const cached = meRangeCache.get(key);
+    if (now - cached.ts < ME_RANGE_TTL_MS) {
+      return cached.values;
+    }
+  }
+
+  if (meRangeInFlight.has(key)) {
+    return meRangeInFlight.get(key);
+  }
+
+  const reqPromise = (async () => {
+    const url = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID +
+      '/values/' + encodeURIComponent(key) +
+      '?key=' + API_KEY +
+      '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER';
+
+    try {
+      const result = await fetchWithBackoff(url);
+      if (!result.ok) {
+        if (result.status === 429 && meRangeCache.has(key)) {
+          return meRangeCache.get(key).values;
+        }
+        const j = result.body || {};
+        throw new Error(
+          'Could not read the ' + tabName + ' tab: ' +
+          ((j.error && j.error.message) || 'HTTP ' + result.status) +
+          '. Check the tab name is exact and the sheet is shared "Anyone with the link".'
+        );
+      }
+
+      const values = (result.body && result.body.values) || [];
+      meRangeCache.set(key, { ts: Date.now(), values });
+      return values;
+    } catch (e) {
+      if (meRangeCache.has(key)) {
+        return meRangeCache.get(key).values;
+      }
+      if (e && e.message && e.message.startsWith('Could not read the ')) {
+        throw e;
+      }
+      throw new Error('Network error reading ' + tabName + ': ' + (e.message || e));
+    } finally {
+      meRangeInFlight.delete(key);
+    }
+  })();
+
+  meRangeInFlight.set(key, reqPromise);
+  return reqPromise;
+}
+
 const meCell = (rows, r, c) => (rows && rows[r] && rows[r][c] !== undefined && rows[r][c] !== '') ? rows[r][c] : null;
 function meNum(x) {
   if (x === null || x === undefined) return null;
