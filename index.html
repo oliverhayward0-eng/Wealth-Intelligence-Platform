@@ -16575,6 +16575,49 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     'EXTREME RED': 6
   };
 
+  function ensurePxDotSortStyle() {
+    if (document.getElementById('px-dot-sort-style')) return;
+    const style = document.createElement('style');
+    style.id = 'px-dot-sort-style';
+    style.textContent = `
+      .px-sort-btn {
+        all: unset;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: inherit;
+        font: inherit;
+        text-transform: inherit;
+        letter-spacing: inherit;
+        cursor: pointer;
+        user-select: none;
+      }
+      .px-sort-btn:hover { color: #f5c84c; }
+      .px-sort-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 4px;
+        border-radius: 4px;
+        background: rgba(245, 200, 76, 0.16);
+        border: 1px solid rgba(245, 200, 76, 0.45);
+        color: #f5c84c;
+        font-size: 10px;
+        line-height: 1;
+        font-weight: 700;
+      }
+      .px-sort-btn.is-active .px-sort-ico {
+        background: #f5c84c;
+        border-color: #f5c84c;
+        color: #111318;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function normalizeStateKey(val) {
     return String(val ?? '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
   }
@@ -16601,6 +16644,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   }
 
   function ensurePxDotSortHeaders(tbody) {
+    ensurePxDotSortStyle();
     const table = tbody ? tbody.closest('table') : null;
     const headerRow = table ? table.querySelector('thead tr') : null;
     if (!headerRow) return;
