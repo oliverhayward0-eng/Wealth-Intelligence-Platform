@@ -16623,6 +16623,25 @@ function escapeHtml(val) {
     }
   }
 
+  function mapSignalActionTag(row, d, w, m) {
+    const rawAction = String(row.signal_action || '').trim();
+    const upper = rawAction.toUpperCase();
+
+    if (!upper) {
+      return mapDotToSignalTag(d, w, m, row.alignment_score);
+    }
+    if (upper.includes('BUY')) {
+      return { label: rawAction, cls: 'signal-buy' };
+    }
+    if (upper.includes('SELL')) {
+      return { label: rawAction, cls: 'signal-sell' };
+    }
+    if (upper.includes('HOLD') || upper.includes('WAIT')) {
+      return { label: rawAction, cls: 'signal-hold' };
+    }
+    return { label: rawAction, cls: 'signal-neutral' };
+  }
+
   window.renderPxDotPane = async function() {
     const tbody = document.getElementById('px-dot-tbody');
     const meta = document.getElementById('px-dot-meta');
@@ -16670,7 +16689,7 @@ function escapeHtml(val) {
       const tag = (typeof mapSignalActionTag === 'function')
         ? mapSignalActionTag(row, d, w, m)
         : mapDotToSignalTag(d, w, m, row.alignment_score);
-      const signalRule = String(row.signal_rule || '').trim();
+      const signalRule = String(row.signal_rule ?? row.signalRule ?? '').trim();
       const ruleCell = signalRule
         ? `<span class="td-dim" style="font-size:11px;white-space:nowrap">${escapeHtml(signalRule)}</span>`
         : `<span class="td-dim">—</span>`;
