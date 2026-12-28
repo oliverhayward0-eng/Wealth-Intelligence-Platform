@@ -16623,9 +16623,22 @@ renderPxDotPane();
     return String(val ?? '').replace(/_/g, ' ').trim();
   }
 
-  function ageSuffixFromDate(dateStr, unit) {
+ function ageSuffixFromDate(dateStr, unit) {
     if (!dateStr) return '';
-    const ts = Date.parse(String(dateStr).trim());
+    const raw = String(dateStr).trim();
+
+    if (unit === 'm') {
+      const ymMatch = raw.match(/^(\d{4})-(\d{2})/);
+      if (ymMatch) {
+        const now = new Date();
+        const year = Number(ymMatch[1]);
+        const month = Number(ymMatch[2]) - 1;
+        const months = (now.getUTCFullYear() - year) * 12 + (now.getUTCMonth() - month);
+        return ` (${Math.max(0, months)}m)`;
+      }
+    }
+
+    const ts = Date.parse(raw);
     if (Number.isNaN(ts)) return '';
     const days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
     if (unit === 'w') return ` (${Math.floor(days / 7)}w)`;
