@@ -16592,7 +16592,16 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     return { label: 'MIXED / FLAT', cls: 'signal-hold' };
   }
 
-window.pxDotSetScope = function(scope) {
+function escapeHtml(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  window.pxDotSetScope = function(scope) {
     pxDotScope = (scope === 'assets') ? 'assets' : 'watchlist';
     const bW = document.getElementById('px-dot-scope-watchlist');
     const bA = document.getElementById('px-dot-scope-assets');
@@ -16613,6 +16622,69 @@ window.pxDotSetScope = function(scope) {
       console.warn('[AURUM] Dot_Signals fetch:', e);
     }
   }
+
+  window.renderPxDotPane = async function() {
+    const tbody = document.getElementById('px-dot-tbody');
+    const meta = document.getElementById('px-dot-meta');
+    if (!tbody) return;
+
+    await ensureDotSignalsData();
+
+    const dotRows = (typeof sheetData !== 'undefined' && Array.isArray(sheetData.dotSignals))
+      ? sheetData.dotSignals : [];
+    const byTicker = new Map();
+    dotRows.forEach(r => {
+      const t = String(r.ticker || '').trim().toUpperCase();
+      if (t) byTicker.set(t, r);
+    });
+
+    const sourceRows = (pxDotScope === 'assets')
+      ? ((typeof sheetData !== 'undefined' && sheetData.assets) || [])
+      : ((typeof sheetData !== 'undefined' && sheetData.watchlist) || []);
+
+    const tickerSet = new Set();
+    sourceRows.forEach(r => {
+      const t = String(r.ticker || r.symbol || '').trim().toUpperCase();
+      if (t) tickerSet.add(t);
+    });
+    if (!tickerSet.size && pxDotScope === 'watchlist') {
+      byTicker.forEach((_, t) => tickerSet.add(t));
+    }
+
+    const tickers = Array.from(tickerSet).sort((a, b) => a.localeCompare(b));
+    if (meta) {
+      meta.textContent = `${pxDotScope === 'assets' ? 'Assets' : 'Watchlist'} · ${tickers.length} tickers (A → Z) · Dot_Signals tab`;
+    }
+
+    if (!tickers.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="td-dim" style="text-align:center;padding:20px">No tickers found in ${escapeHtml(pxDotScope)}.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = tickers.map(t => {
+      const row = byTicker.get(t) || {};
+      const d = String(row.d_state || 'NO_DATA').toUpperCase();
+      const w = String(row.w_state || 'NO_DATA').toUpperCase();
+      const m = String(row.m_state || 'NO_DATA').toUpperCase();
+      const barsSince = (row.d_bars_since !== undefined && row.d_bars_since !== '') ? ` (${row.d_bars_since}d)` : '';
+      const tag = (typeof mapSignalActionTag === 'function')
+        ? mapSignalActionTag(row, d, w, m)
+        : mapDotToSignalTag(d, w, m, row.alignment_score);
+      const signalRule = String(row.signal_rule || '').trim();
+      const ruleCell = signalRule
+        ? `<span class="td-dim" style="font-size:11px;white-space:nowrap">${escapeHtml(signalRule)}</span>`
+        : `<span class="td-dim">—</span>`;
+
+      return `<tr>
+        <td class="td-gold" style="font-weight:700">${escapeHtml(t)}</td>
+        <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(d)}${escapeHtml(barsSince)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(w)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(m)}</span></td>
+        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(tag.label)}</span></td>
+        <td>${ruleCell}</td>
+      </tr>`;
+    }).join('');
+  };
 
   function mapSignalActionTag(row, d, w, m) {
     const rawAction = String(row.signal_action || '').trim();
