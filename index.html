@@ -1580,6 +1580,7 @@ abbr.g{text-decoration:underline dotted var(--gold);cursor:help}.me-gl{display:g
 
 </style>
 </head>
+<body>
 <!-- STEP 1: COLLAPSIBLE PRECISION ENTRY PANE (Dot_Signals) -->
 <details class="px-dot-details" id="px-dot-pane">
   <summary>
@@ -1619,6 +1620,189 @@ abbr.g{text-decoration:underline dotted var(--gold);cursor:help}.me-gl{display:g
     </div>
   </div>
 </details>
+<script>
+(() => {
+  const DOT_STATE = {
+    scope: 'watchlist',
+    rows: [],
+    watchlistTickers: new Set(),
+    assetTickers: new Set(),
+    lastUpdated: ''
+  };
+
+  function normTicker(v) {
+    return String(v || '').trim().toUpperCase();
+  }
+
+  function dotPillClass(state) {
+    const s = String(state || '').trim().toUpperCase();
+    if (s === 'GREEN' || s === 'EXTREME_GREEN') return 'px-dot-green';
+    if (s === 'RED' || s === 'EXTREME_RED') return 'px-dot-red';
+    return 'px-dot-neutral';
+  }
+
+  function formatDotLabel(state, barsSince) {
+    const s = String(state || '').trim().toUpperCase() || 'NO_DATA';
+    if (s === 'GREEN' || s === 'EXTREME_GREEN' || s === 'RED' || s === 'EXTREME_RED') {
+      const suffix = Number.isFinite(Number(barsSince)) && barsSince !== '' ? ` · ${barsSince}d` : '';
+      return `${s.replace('_', ' ')}${suffix}`;
+    }
+    return s.replace('_', ' ');
+  }
+
+  function mapSignalTag(row) {
+    const d = String(row.d_state || '').toUpperCase();
+    const w = String(row.w_state || '').toUpperCase();
+    const m = String(row.m_state || '').toUpperCase();
+    const align = String(row.alignment_score || '').trim();
+
+    if (d === 'ERROR' || w === 'ERROR' || m === 'ERROR' || align === 'ERR') {
+      return { text: align ? `DATA ERR · ${align}` : 'DATA ERR', cls: 'px-dot-neutral' };
+    }
+    if (m === 'GREEN' || m === 'EXTREME_GREEN') {
+      return { text: '1M DOT CONFLUENCE', cls: 'px-dot-green' };
+    }
+    if (w === 'GREEN' || w === 'EXTREME_GREEN') {
+      return { text: '1W DOT CONFLUENCE', cls: 'px-dot-green' };
+    }
+    if (d === 'RED' || d === 'EXTREME_RED' || w === 'RED' || w === 'EXTREME_RED') {
+      return { text: align ? `DISTRIBUTION · ${align}` : 'DISTRIBUTION', cls: 'px-dot-red' };
+    }
+    if (d === 'GREEN' || d === 'EXTREME_GREEN') {
+      return { text: align ? `1D DOT ACTIVE · ${align}` : '1D DOT ACTIVE', cls: 'px-dot-green' };
+    }
+    return { text: align || 'NEUTRAL / WATCH', cls: 'px-dot-neutral' };
+  }
+
+  function parseDotSignalsRows(values) {
+    if (!Array.isArray(values) || values.length === 0) return [];
+    const startIdx = normTicker(values[0]?.[0]) === 'TICKER' ? 1 : 0;
+    const out = [];
+    for (let i = startIdx; i < values.length; i++) {
+      const r = values[i] || [];
+      const ticker = normTicker(r[0]);
+      if (!ticker) continue;
+      out.push({
+        ticker,
+        name: String(r[1] || '').trim(),
+        last_close: r[2],
+        d_state: String(r[3] || 'NO_DATA').trim(),
+        d_last_dot_date: String(r[4] || '').trim(),
+        d_bars_since: r[5],
+        w_state: String(r[6] || 'NO_DATA').trim(),
+        w_last_dot_date: String(r[7] || '').trim(),
+        m_state: String(r[8] || 'NO_DATA').trim(),
+        m_last_dot_date: String(r[9] || '').trim(),
+        alignment_score: String(r[10] || '').trim(),
+        updated_at: String(r[11] || '').trim()
+      });
+    }
+    return out;
+  }
+
+  function renderDotSignalsPane() {
+    const tbody = document.getElementById('px-dot-tbody');
+    const countEl = document.getElementById('px-dot-count');
+    const metaEl = document.getElementById('px-dot-meta');
+    if (!tbody) return;
+
+    const activeSet = DOT_STATE.scope === 'assets'
+      ? DOT_STATE.assetTickers
+      : DOT_STATE.watchlistTickers;
+
+    const filtered = DOT_STATE.rows.filter(row => {
+      if (!activeSet || activeSet.size === 0) {
+        return DOT_STATE.scope === 'watchlist';
+      }
+      return activeSet.has(row.ticker);
+    });
+
+    filtered.sort((a, b) => a.ticker.localeCompare(b.ticker));
+
+    if (countEl) {
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'ticker' : 'tickers'}`;
+    }
+    if (metaEl) {
+      const stamp = DOT_STATE.lastUpdated ? ` · Synced ${DOT_STATE.lastUpdated}` : '';
+      metaEl.textContent = `1D · 1W · 1M WaveTrend · ${DOT_STATE.scope.toUpperCase()} · A → Z${stamp}`;
+    }
+
+    if (filtered.length === 0) {
+      const emptyMsg = DOT_STATE.scope === 'assets'
+        ? 'No owned asset rows found in Dot_Signals.'
+        : 'No Watchlist rows found in Dot_Signals.';
+      tbody.innerHTML = `<tr><td colspan="5" style="padding:14px 10px;color:var(--ghost)">${emptyMsg}</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(row => {
+      const sig = mapSignalTag(row);
+      const subtitle = row.name ? `<span style="color:var(--ghost);font-size:10px;margin-left:6px">${row.name}</span>` : '';
+      return `
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.05)">
+          <td style="padding:10px;font-weight:700;color:var(--gold);white-space:nowrap">${row.ticker}${subtitle}</td>
+          <td style="padding:10px"><span class="px-dot-pill ${dotPillClass(row.d_state)}">${formatDotLabel(row.d_state, row.d_bars_since)}</span></td>
+          <td style="padding:10px"><span class="px-dot-pill ${dotPillClass(row.w_state)}">${formatDotLabel(row.w_state, '')}</span></td>
+          <td style="padding:10px"><span class="px-dot-pill ${dotPillClass(row.m_state)}">${formatDotLabel(row.m_state, '')}</span></td>
+          <td style="padding:10px"><span class="px-dot-pill ${sig.cls}">${sig.text}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function setDotScope(scope) {
+    DOT_STATE.scope = scope === 'assets' ? 'assets' : 'watchlist';
+    const wBtn = document.getElementById('px-scope-watchlist');
+    const aBtn = document.getElementById('px-scope-assets');
+    if (wBtn && aBtn) {
+      const isAssets = DOT_STATE.scope === 'assets';
+      wBtn.setAttribute('aria-pressed', String(!isAssets));
+      aBtn.setAttribute('aria-pressed', String(isAssets));
+      wBtn.style.opacity = isAssets ? '.65' : '1';
+      aBtn.style.opacity = isAssets ? '1' : '.65';
+    }
+    renderDotSignalsPane();
+  }
+
+  async function fetchDotSignalsRange(sheetId, apiKey) {
+    if (!sheetId || !apiKey) return [];
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent('Dot_Signals!A:L')}?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Dot_Signals HTTP ${res.status}`);
+    const data = await res.json();
+    return parseDotSignalsRows(data.values || []);
+  }
+
+  window.initDotSignalsPane = async function initDotSignalsPane({ sheetId, apiKey, watchlistTickers = [], assetTickers = [] }) {
+    DOT_STATE.watchlistTickers = new Set((watchlistTickers || []).map(normTicker).filter(Boolean));
+    DOT_STATE.assetTickers = new Set((assetTickers || []).map(normTicker).filter(Boolean));
+
+    const wBtn = document.getElementById('px-scope-watchlist');
+    const aBtn = document.getElementById('px-scope-assets');
+    if (wBtn && !wBtn.dataset.bound) {
+      wBtn.dataset.bound = '1';
+      wBtn.addEventListener('click', () => setDotScope('watchlist'));
+    }
+    if (aBtn && !aBtn.dataset.bound) {
+      aBtn.dataset.bound = '1';
+      aBtn.addEventListener('click', () => setDotScope('assets'));
+    }
+
+    try {
+      const rows = await fetchDotSignalsRange(sheetId, apiKey);
+      DOT_STATE.rows = rows;
+      DOT_STATE.lastUpdated = rows.find(r => r.updated_at)?.updated_at || '';
+    } catch (err) {
+      DOT_STATE.rows = [];
+      const tbody = document.getElementById('px-dot-tbody');
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="5" style="padding:14px 10px;color:var(--red)">Dot_Signals load error: ${err.message}</td></tr>`;
+      }
+    }
+    renderDotSignalsPane();
+  };
+})();
+</script>
 
 <!-- SETUP SCREEN -->
 <div id="setup-screen">
