@@ -4403,12 +4403,16 @@ async function syncDotSignalsPane() {
     return item.ticker || item.symbol || item[0] || '';
   };
 
-  await window.initDotSignalsPane({
-    sheetId: SHEET_ID,
-    apiKey: API_KEY,
-    watchlistTickers: watchlistSource.map(toTicker),
-    assetTickers: assetsSource.map(toTicker)
-  });
+  try {
+    await window.initDotSignalsPane({
+      sheetId: SHEET_ID,
+      apiKey: API_KEY,
+      watchlistTickers: watchlistSource.map(toTicker),
+      assetTickers: assetsSource.map(toTicker)
+    });
+  } catch (e) {
+    console.warn('Dot_Signals sync skipped:', e);
+  }
 }
 
 async function initApp() {
