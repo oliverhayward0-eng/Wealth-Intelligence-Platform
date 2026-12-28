@@ -1580,6 +1580,45 @@ abbr.g{text-decoration:underline dotted var(--gold);cursor:help}.me-gl{display:g
 
 </style>
 </head>
+<!-- STEP 1: COLLAPSIBLE PRECISION ENTRY PANE (Dot_Signals) -->
+<details class="px-dot-details" id="px-dot-pane">
+  <summary>
+    <div>
+      <div class="px-t" style="font-size:11px;letter-spacing:2.4px">Dot Signals Matrix</div>
+      <div class="px-s" id="px-dot-meta">1D · 1W · 1M WaveTrend · A → Z · Awaiting Dot_Signals</div>
+    </div>
+    <span class="px-dot-chev" aria-hidden="true">▾</span>
+  </summary>
+
+  <div class="px-dot-body">
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div class="px-dot-scope" role="tablist" aria-label="Precision Entry Scope">
+        <button type="button" class="px-btn px-bt" id="px-scope-watchlist" data-scope="watchlist" aria-pressed="true" style="padding:8px 14px!important;font-size:10px;letter-spacing:1.6px;text-transform:uppercase">Watchlist</button>
+        <button type="button" class="px-btn px-bt" id="px-scope-assets" data-scope="assets" aria-pressed="false" style="padding:8px 14px!important;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;opacity:.65">Assets</button>
+      </div>
+      <div id="px-dot-count" style="font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--ghost)">0 tickers</div>
+    </div>
+
+    <div style="overflow-x:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:11px">
+        <thead>
+          <tr style="border-bottom:1px solid var(--border);color:var(--ghost);text-transform:uppercase;letter-spacing:1.4px;font-size:9px;text-align:left">
+            <th style="padding:8px 10px">Ticker</th>
+            <th style="padding:8px 10px">Day Dot</th>
+            <th style="padding:8px 10px">Week Dot</th>
+            <th style="padding:8px 10px">Month Dot</th>
+            <th style="padding:8px 10px">Signal Tag</th>
+          </tr>
+        </thead>
+        <tbody id="px-dot-tbody">
+          <tr>
+            <td colspan="5" style="padding:14px 10px;color:var(--ghost)">No Dot_Signals rows loaded yet.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</details>
 
 <!-- SETUP SCREEN -->
 <div id="setup-screen">
