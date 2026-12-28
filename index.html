@@ -16619,6 +16619,10 @@ renderPxDotPane();
       .replace(/'/g, '&#39;');
   }
 
+  function formatDotStateLabel(val) {
+    return String(val ?? '').replace(/_/g, ' ').trim();
+  }
+
   function ageSuffixFromDate(dateStr, unit) {
     if (!dateStr) return '';
     const ts = Date.parse(String(dateStr).trim());
@@ -16721,10 +16725,10 @@ renderPxDotPane();
 
       return `<tr>
         <td class="td-gold" style="font-weight:700">${escapeHtml(t)}</td>
-        <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(d)}${escapeHtml(barsSince)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(w)}${escapeHtml(wAge)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(m)}${escapeHtml(mAge)}</span></td>
-        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(tag.label)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
+        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span></td>
         <td>${ruleCell}</td>
       </tr>`;
     }).join('');
