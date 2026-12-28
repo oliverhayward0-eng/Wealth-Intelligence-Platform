@@ -16607,7 +16607,7 @@ function escapeHtml(val) {
     const bA = document.getElementById('px-dot-scope-assets');
     if (bW) bW.classList.toggle('pg-horizon-active', pxDotScope === 'watchlist');
     if (bA) bA.classList.toggle('pg-horizon-active', pxDotScope === 'assets');
- renderPxDotPane();
+renderPxDotPane();
   };
 
   function escapeHtml(val) {
@@ -16617,6 +16617,16 @@ function escapeHtml(val) {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function ageSuffixFromDate(dateStr, unit) {
+    if (!dateStr) return '';
+    const ts = Date.parse(String(dateStr).trim());
+    if (Number.isNaN(ts)) return '';
+    const days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
+    if (unit === 'w') return ` (${Math.floor(days / 7)}w)`;
+    if (unit === 'm') return ` (${Math.floor(days / 30)}m)`;
+    return ` (${days}d)`;
   }
 
   async function ensureDotSignalsData(force = false) {
@@ -16695,6 +16705,12 @@ function escapeHtml(val) {
       const w = String(row.w_state || 'NO_DATA').toUpperCase();
       const m = String(row.m_state || 'NO_DATA').toUpperCase();
       const barsSince = (row.d_bars_since !== undefined && row.d_bars_since !== '') ? ` (${row.d_bars_since}d)` : '';
+      const wAge = (row.w_bars_since !== undefined && row.w_bars_since !== '')
+        ? ` (${row.w_bars_since}w)`
+        : ageSuffixFromDate(row.w_last_dot_date, 'w');
+      const mAge = (row.m_bars_since !== undefined && row.m_bars_since !== '')
+        ? ` (${row.m_bars_since}m)`
+        : ageSuffixFromDate(row.m_last_dot_date, 'm');
       const tag = (typeof mapSignalActionTag === 'function')
         ? mapSignalActionTag(row, d, w, m)
         : mapDotToSignalTag(d, w, m, row.alignment_score);
@@ -16706,8 +16722,8 @@ function escapeHtml(val) {
       return `<tr>
         <td class="td-gold" style="font-weight:700">${escapeHtml(t)}</td>
         <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(d)}${escapeHtml(barsSince)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(w)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(m)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(w)}${escapeHtml(wAge)}</span></td>
+        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(m)}${escapeHtml(mAge)}</span></td>
         <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(tag.label)}</span></td>
         <td>${ruleCell}</td>
       </tr>`;
