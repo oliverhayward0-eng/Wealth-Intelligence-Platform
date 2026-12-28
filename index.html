@@ -4383,6 +4383,34 @@ function showLoadingError(msg) {
   document.getElementById('loading-error').style.display = 'block';
 }
 
+async function syncDotSignalsPane() {
+  if (typeof window.initDotSignalsPane !== 'function') return;
+
+  const watchlistSource =
+    (typeof watchlistRows !== 'undefined' && Array.isArray(watchlistRows) && watchlistRows) ||
+    (typeof WATCHLIST !== 'undefined' && Array.isArray(WATCHLIST) && WATCHLIST) ||
+    [];
+
+  const assetsSource =
+    (typeof ownedPositions !== 'undefined' && Array.isArray(ownedPositions) && ownedPositions) ||
+    (typeof holdings !== 'undefined' && Array.isArray(holdings) && holdings) ||
+    (typeof positions !== 'undefined' && Array.isArray(positions) && positions) ||
+    [];
+
+  const toTicker = (item) => {
+    if (!item) return '';
+    if (typeof item === 'string') return item;
+    return item.ticker || item.symbol || item[0] || '';
+  };
+
+  await window.initDotSignalsPane({
+    sheetId: SHEET_ID,
+    apiKey: API_KEY,
+    watchlistTickers: watchlistSource.map(toTicker),
+    assetTickers: assetsSource.map(toTicker)
+  });
+}
+
 async function initApp() {
   SHEET_ID  = document.getElementById('sheet-id').value.trim();
   API_KEY   = document.getElementById('api-key').value.trim();
@@ -4402,9 +4430,10 @@ async function initApp() {
   document.getElementById('loading-error').style.display  = 'none';
 
   await loadData();
+  await syncDotSignalsPane();
 }
 
-window.onload = function() {
+window.onload = async function() {
   const sid  = localStorage.getItem('aurum_sheet_id');
   const akey = localStorage.getItem('aurum_api_key');
 
@@ -4417,7 +4446,8 @@ window.onload = function() {
     document.getElementById('user-name').value = USER_NAME;
     document.getElementById('setup-screen').style.display   = 'none';
     document.getElementById('loading-overlay').style.display = 'flex';
-    loadData();
+    await loadData();
+    await syncDotSignalsPane();
   }
 };
 
