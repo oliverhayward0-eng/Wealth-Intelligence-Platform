@@ -16563,22 +16563,110 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   let pxDotScope = 'watchlist';
   let pxDotLoaded = false;
 
+  const pxDotSort = { key: null, dir: 'asc' }; // 'asc': EXTREME GREEN -> GREEN -> RED | SELL -> BUY
+
+  const DOT_STATE_RANK = {
+    'EXTREME GREEN': 0,
+    'GREEN': 1,
+    'NEUTRAL': 2,
+    'NO DATA': 3,
+    'ERROR': 4,
+    'RED': 5,
+    'EXTREME RED': 6
+  };
+
+  function normalizeStateKey(val) {
+    return String(val ?? '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  }
+
+  function dotSortRank(val, dir) {
+    const norm = normalizeStateKey(val);
+    const base = Object.prototype.hasOwnProperty.call(DOT_STATE_RANK, norm) ? DOT_STATE_RANK[norm] : 99;
+    return dir === 'desc' ? -base : base;
+  }
+
+  function signalSortRank(row, d, w, m, dir) {
+    const tag = (typeof mapSignalActionTag === 'function')
+      ? mapSignalActionTag(row, d, w, m)
+      : mapDotToSignalTag(d, w, m, row.alignment_score);
+    const upper = String(tag?.label || row?.signal_action || '').trim().toUpperCase();
+
+    let base = 2;
+    if (upper.includes('SELL')) base = 0;
+    else if (upper.includes('BUY')) base = 1;
+    else if (upper.includes('HOLD') || upper.includes('WAIT')) base = 2;
+    else base = 3;
+
+    return dir === 'desc' ? -base : base;
+  }
+
+  function ensurePxDotSortHeaders(tbody) {
+    const table = tbody ? tbody.closest('table') : null;
+    const headerRow = table ? table.querySelector('thead tr') : null;
+    if (!headerRow) return;
+
+    const defs = [
+      { idx: 1, key: 'd_state', label: 'Day dot status' },
+      { idx: 2, key: 'w_state', label: 'Week dot status' },
+      { idx: 3, key: 'm_state', label: 'Month dot status' },
+      { idx: 4, key: 'signal_action', label: 'Signal Tag' }
+    ];
+
+    defs.forEach(({ idx, key, label }) => {
+      const th = headerRow.children[idx];
+      if (!th) return;
+      if (!th.querySelector(`.px-sort-btn[data-sort-key="${key}"]`)) {
+        th.innerHTML = `<button type="button" class="px-sort-btn" data-sort-key="${key}">${label} <span class="px-sort-ico">⇅</span></button>`;
+      }
+    });
+  }
+
+  function updatePxDotSortIndicators() {
+    document.querySelectorAll('.px-sort-btn[data-sort-key]').forEach(btn => {
+      const key = btn.getAttribute('data-sort-key');
+      const ico = btn.querySelector('.px-sort-ico');
+      const active = pxDotSort.key === key;
+      btn.classList.toggle('is-active', active);
+      if (ico) {
+        ico.textContent = !active ? '⇅' : (pxDotSort.dir === 'asc' ? '▲' : '▼');
+      }
+    });
+  }
+
+  if (!window.__pxDotSortBound) {
+    window.__pxDotSortBound = true;
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.px-sort-btn[data-sort-key]');
+      if (!btn) return;
+      const key = btn.getAttribute('data-sort-key');
+      if (pxDotSort.key === key) {
+        pxDotSort.dir = pxDotSort.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        pxDotSort.key = key;
+        pxDotSort.dir = 'asc';
+      }
+      if (typeof window.renderPxDotPane === 'function') {
+        window.renderPxDotPane();
+      }
+    });
+  }
+
   function dotStateClass(state) {
     const s = String(state || '').toUpperCase();
-    if (s === 'GREEN' || s === 'EXTREME_GREEN') return 'px-dot-green';
-    if (s === 'RED' || s === 'EXTREME_RED') return 'px-dot-red';
+    if (s === 'GREEN' || s === 'EXTREME_GREEN' || s === 'EXTREME GREEN') return 'px-dot-green';
+    if (s === 'RED' || s === 'EXTREME_RED' || s === 'EXTREME RED') return 'px-dot-red';
     return 'px-dot-neutral';
   }
 
   function mapDotToSignalTag(dState, wState, mState, alignScore) {
-    const isG = s => s === 'GREEN' || s === 'EXTREME_GREEN';
-    const isR = s => s === 'RED' || s === 'EXTREME_RED';
+    const isG = s => s === 'GREEN' || s === 'EXTREME_GREEN' || s === 'EXTREME GREEN';
+    const isR = s => s === 'RED' || s === 'EXTREME_RED' || s === 'EXTREME RED';
     const d = String(dState || '').toUpperCase();
     const w = String(wState || '').toUpperCase();
     const m = String(mState || '').toUpperCase();
     const al = String(alignScore || '').toUpperCase();
 
-    if (al === 'ERR' || d === 'ERROR' || d === 'NO_DATA') {
+    if (al === 'ERR' || d === 'ERROR' || d === 'NO_DATA' || d === 'NO DATA') {
       return { label: 'FEED ERR', cls: 'signal-hold' };
     }
     if (isG(d) && (isG(w) || isG(m))) {
@@ -16591,24 +16679,6 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     if (isR(d)) return { label: 'D-DOT RED', cls: 'signal-sell' };
     return { label: 'MIXED / FLAT', cls: 'signal-hold' };
   }
-
-function escapeHtml(val) {
-    return String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  window.pxDotSetScope = function(scope) {
-    pxDotScope = (scope === 'assets') ? 'assets' : 'watchlist';
-    const bW = document.getElementById('px-dot-scope-watchlist');
-    const bA = document.getElementById('px-dot-scope-assets');
-    if (bW) bW.classList.toggle('pg-horizon-active', pxDotScope === 'watchlist');
-    if (bA) bA.classList.toggle('pg-horizon-active', pxDotScope === 'assets');
-renderPxDotPane();
-  };
 
   function escapeHtml(val) {
     return String(val ?? '')
@@ -16623,7 +16693,7 @@ renderPxDotPane();
     return String(val ?? '').replace(/_/g, ' ').trim();
   }
 
- function ageSuffixFromDate(dateStr, unit) {
+  function ageSuffixFromDate(dateStr, unit) {
     if (!dateStr) return '';
     const raw = String(dateStr).trim();
 
@@ -16645,6 +16715,15 @@ renderPxDotPane();
     if (unit === 'm') return ` (${Math.floor(days / 30)}m)`;
     return ` (${days}d)`;
   }
+
+  window.pxDotSetScope = function(scope) {
+    pxDotScope = (scope === 'assets') ? 'assets' : 'watchlist';
+    const bW = document.getElementById('px-dot-scope-watchlist');
+    const bA = document.getElementById('px-dot-scope-assets');
+    if (bW) bW.classList.toggle('pg-horizon-active', pxDotScope === 'watchlist');
+    if (bA) bA.classList.toggle('pg-horizon-active', pxDotScope === 'assets');
+    renderPxDotPane();
+  };
 
   async function ensureDotSignalsData(force = false) {
     if (typeof sheetData === 'undefined') return;
@@ -16683,6 +16762,7 @@ renderPxDotPane();
     const meta = document.getElementById('px-dot-meta');
     if (!tbody) return;
 
+    ensurePxDotSortHeaders(tbody);
     await ensureDotSignalsData();
 
     const dotRows = (typeof sheetData !== 'undefined' && Array.isArray(sheetData.dotSignals))
@@ -16706,9 +16786,39 @@ renderPxDotPane();
       byTicker.forEach((_, t) => tickerSet.add(t));
     }
 
-    const tickers = Array.from(tickerSet).sort((a, b) => a.localeCompare(b));
+    const tickers = Array.from(tickerSet).sort((a, b) => {
+      if (!pxDotSort.key) return a.localeCompare(b);
+
+      const rowA = byTicker.get(a) || {};
+      const rowB = byTicker.get(b) || {};
+      const dA = String(rowA.d_state || 'NO_DATA').toUpperCase();
+      const wA = String(rowA.w_state || 'NO_DATA').toUpperCase();
+      const mA = String(rowA.m_state || 'NO_DATA').toUpperCase();
+      const dB = String(rowB.d_state || 'NO_DATA').toUpperCase();
+      const wB = String(rowB.w_state || 'NO_DATA').toUpperCase();
+      const mB = String(rowB.m_state || 'NO_DATA').toUpperCase();
+
+      let cmp = 0;
+      if (pxDotSort.key === 'd_state') {
+        cmp = dotSortRank(dA, pxDotSort.dir) - dotSortRank(dB, pxDotSort.dir);
+      } else if (pxDotSort.key === 'w_state') {
+        cmp = dotSortRank(wA, pxDotSort.dir) - dotSortRank(wB, pxDotSort.dir);
+      } else if (pxDotSort.key === 'm_state') {
+        cmp = dotSortRank(mA, pxDotSort.dir) - dotSortRank(mB, pxDotSort.dir);
+      } else if (pxDotSort.key === 'signal_action') {
+        cmp = signalSortRank(rowA, dA, wA, mA, pxDotSort.dir) - signalSortRank(rowB, dB, wB, mB, pxDotSort.dir);
+      }
+
+      return cmp !== 0 ? cmp : a.localeCompare(b);
+    });
+
+    updatePxDotSortIndicators();
+
     if (meta) {
-      meta.textContent = `${pxDotScope === 'assets' ? 'Assets' : 'Watchlist'} · ${tickers.length} tickers (A → Z) · Dot_Signals tab`;
+      const sortLabel = pxDotSort.key
+        ? ` · sorted by ${pxDotSort.key} (${pxDotSort.dir === 'asc' ? '↑' : '↓'})`
+        : ' (A → Z)';
+      meta.textContent = `${pxDotScope === 'assets' ? 'Assets' : 'Watchlist'} · ${tickers.length} tickers${sortLabel} · Dot_Signals tab`;
     }
 
     if (!tickers.length) {
