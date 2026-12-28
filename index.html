@@ -16563,17 +16563,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   let pxDotScope = 'watchlist';
   let pxDotLoaded = false;
 
-  const pxDotSort = { key: null, dir: 'asc' }; // 'asc': EXTREME GREEN -> GREEN -> RED | SELL -> BUY
-
-  const DOT_STATE_RANK = {
-    'EXTREME GREEN': 0,
-    'GREEN': 1,
-    'NEUTRAL': 2,
-    'NO DATA': 3,
-    'ERROR': 4,
-    'RED': 5,
-    'EXTREME RED': 6
-  };
+  const pxDotSort = { key: null, dir: 'asc' }; // 'asc': EXTREME GREEN (newest->oldest) -> GREEN (newest->oldest) | 'desc': EXTREME RED (oldest->newest) -> RED (oldest->newest)
 
   function ensurePxDotSortStyle() {
     if (document.getElementById('px-dot-sort-style')) return;
@@ -16620,12 +16610,6 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
 
   function normalizeStateKey(val) {
     return String(val ?? '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
-  }
-
-  function dotSortRank(val, dir) {
-    const norm = normalizeStateKey(val);
-    const base = Object.prototype.hasOwnProperty.call(DOT_STATE_RANK, norm) ? DOT_STATE_RANK[norm] : 99;
-    return dir === 'desc' ? -base : base;
   }
 
   function signalSortRank(row, d, w, m, dir) {
@@ -16737,7 +16721,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     return String(val ?? '').replace(/_/g, ' ').trim();
   }
 
- function ageSuffixFromDate(dateStr, unit) {
+  function ageSuffixFromDate(dateStr, unit) {
     if (!dateStr) return '';
     const raw = String(dateStr).trim();
 
@@ -16760,17 +16744,17 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     return ` (${days}d)`;
   }
 
-  function dotAgeValue(row, tf) {
+  function dotAgeNumber(row, tf) {
     const barKey = tf === 'd' ? 'd_bars_since' : (tf === 'w' ? 'w_bars_since' : 'm_bars_since');
     const rawBars = row?.[barKey];
     if (rawBars !== undefined && rawBars !== null && String(rawBars).trim() !== '') {
       const n = Number(rawBars);
-      if (!Number.isNaN(n)) return n;
+      if (Number.isFinite(n) && n >= 0) return n;
     }
 
     const dateKey = tf === 'd' ? 'd_last_dot_date' : (tf === 'w' ? 'w_last_dot_date' : 'm_last_dot_date');
     const rawDate = String(row?.[dateKey] ?? '').trim();
-    if (!rawDate) return Number.POSITIVE_INFINITY;
+    if (!rawDate) return null;
 
     if (tf === 'm') {
       const ymMatch = rawDate.match(/^(\d{4})-(\d{2})/);
@@ -16783,11 +16767,51 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     }
 
     const ts = Date.parse(rawDate);
-    if (Number.isNaN(ts)) return Number.POSITIVE_INFINITY;
+    if (Number.isNaN(ts)) return null;
     const days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
     if (tf === 'w') return Math.floor(days / 7);
     if (tf === 'm') return Math.floor(days / 30);
     return days;
+  }
+
+  function dotPriorityKey(row, rawState, tf, dir) {
+    const norm = normalizeStateKey(rawState);
+    const age = dotAgeNumber(row, tf);
+    const hasAge = age !== null;
+    const MISSING_PENALTY = 1e9;
+
+    // Group buckets: 0 = bullish actionables, 1 = neutral, 2 = bearish actionables, 3 = no data / error
+    let bucket = 3;
+    let tier = 9;
+
+    if (norm === 'EXTREME GREEN') { bucket = 0; tier = 0; }
+    else if (norm === 'GREEN')       { bucket = 0; tier = 1; }
+    else if (norm === 'NEUTRAL')     { bucket = 1; tier = 2; }
+    else if (norm === 'RED')         { bucket = 2; tier = 3; }
+    else if (norm === 'EXTREME RED') { bucket = 2; tier = 4; }
+    else if (norm === 'NO DATA')     { bucket = 3; tier = 5; }
+    else if (norm === 'ERROR')       { bucket = 3; tier = 6; }
+
+    if (dir === 'desc') {
+      const descBucket = bucket === 0 ? 2 : (bucket === 2 ? 0 : bucket);
+      const descTier = bucket === 2 ? -tier : tier;
+      const ageScore = !hasAge
+        ? MISSING_PENALTY
+        : (bucket === 2 ? -age : age); // EXTREME RED / RED: oldest first
+      return { bucket: descBucket, tier: descTier, ageScore };
+    }
+
+    const ageScore = !hasAge
+      ? MISSING_PENALTY
+      : (bucket === 0 ? age : -age); // EXTREME GREEN / GREEN: newest first
+    return { bucket, tier, ageScore };
+  }
+
+  function compareDotPriority(a, b) {
+    if (a.bucket !== b.bucket) return a.bucket - b.bucket;
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.ageScore !== b.ageScore) return a.ageScore - b.ageScore;
+    return 0;
   }
 
   window.pxDotSetScope = function(scope) {
@@ -16873,30 +16897,19 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
       const mB = String(rowB.m_state || 'NO_DATA').toUpperCase();
 
       let cmp = 0;
-      if (pxDotSort.key === 'd_state') {
-        cmp = dotSortRank(dA, pxDotSort.dir) - dotSortRank(dB, pxDotSort.dir);
-      } else if (pxDotSort.key === 'w_state') {
-        cmp = dotSortRank(wA, pxDotSort.dir) - dotSortRank(wB, pxDotSort.dir);
-      } else if (pxDotSort.key === 'm_state') {
-        cmp = dotSortRank(mA, pxDotSort.dir) - dotSortRank(mB, pxDotSort.dir);
+      if (pxDotSort.key === 'd_state' || pxDotSort.key === 'w_state' || pxDotSort.key === 'm_state') {
+        const tf = pxDotSort.key[0];
+        const stateA = pxDotSort.key === 'd_state' ? dA : (pxDotSort.key === 'w_state' ? wA : mA);
+        const stateB = pxDotSort.key === 'd_state' ? dB : (pxDotSort.key === 'w_state' ? wB : mB);
+        cmp = compareDotPriority(
+          dotPriorityKey(rowA, stateA, tf, pxDotSort.dir),
+          dotPriorityKey(rowB, stateB, tf, pxDotSort.dir)
+        );
       } else if (pxDotSort.key === 'signal_action') {
         cmp = signalSortRank(rowA, dA, wA, mA, pxDotSort.dir) - signalSortRank(rowB, dB, wB, mB, pxDotSort.dir);
       }
 
-      if (cmp !== 0) return cmp;
-
-      if (pxDotSort.key === 'd_state' || pxDotSort.key === 'w_state' || pxDotSort.key === 'm_state') {
-        const tf = pxDotSort.key[0]; // 'd', 'w', or 'm'
-        const ageA = dotAgeValue(rowA, tf);
-        const ageB = dotAgeValue(rowB, tf);
-        if (ageA !== ageB) {
-          // asc ('EXTREME GREEN' first): smallest age first
-          // desc ('EXTREME RED' first): largest age first
-          return pxDotSort.dir === 'desc' ? (ageB - ageA) : (ageA - ageB);
-        }
-      }
-
-      return a.localeCompare(b);
+      return cmp !== 0 ? cmp : a.localeCompare(b);
     });
 
     updatePxDotSortIndicators();
