@@ -16737,7 +16737,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     return String(val ?? '').replace(/_/g, ' ').trim();
   }
 
-  function ageSuffixFromDate(dateStr, unit) {
+ function ageSuffixFromDate(dateStr, unit) {
     if (!dateStr) return '';
     const raw = String(dateStr).trim();
 
@@ -16758,6 +16758,36 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     if (unit === 'w') return ` (${Math.floor(days / 7)}w)`;
     if (unit === 'm') return ` (${Math.floor(days / 30)}m)`;
     return ` (${days}d)`;
+  }
+
+  function dotAgeValue(row, tf) {
+    const barKey = tf === 'd' ? 'd_bars_since' : (tf === 'w' ? 'w_bars_since' : 'm_bars_since');
+    const rawBars = row?.[barKey];
+    if (rawBars !== undefined && rawBars !== null && String(rawBars).trim() !== '') {
+      const n = Number(rawBars);
+      if (!Number.isNaN(n)) return n;
+    }
+
+    const dateKey = tf === 'd' ? 'd_last_dot_date' : (tf === 'w' ? 'w_last_dot_date' : 'm_last_dot_date');
+    const rawDate = String(row?.[dateKey] ?? '').trim();
+    if (!rawDate) return Number.POSITIVE_INFINITY;
+
+    if (tf === 'm') {
+      const ymMatch = rawDate.match(/^(\d{4})-(\d{2})/);
+      if (ymMatch) {
+        const now = new Date();
+        const months = (now.getUTCFullYear() - Number(ymMatch[1])) * 12
+          + (now.getUTCMonth() - (Number(ymMatch[2]) - 1));
+        return Math.max(0, months);
+      }
+    }
+
+    const ts = Date.parse(rawDate);
+    if (Number.isNaN(ts)) return Number.POSITIVE_INFINITY;
+    const days = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
+    if (tf === 'w') return Math.floor(days / 7);
+    if (tf === 'm') return Math.floor(days / 30);
+    return days;
   }
 
   window.pxDotSetScope = function(scope) {
@@ -16853,7 +16883,20 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         cmp = signalSortRank(rowA, dA, wA, mA, pxDotSort.dir) - signalSortRank(rowB, dB, wB, mB, pxDotSort.dir);
       }
 
-      return cmp !== 0 ? cmp : a.localeCompare(b);
+      if (cmp !== 0) return cmp;
+
+      if (pxDotSort.key === 'd_state' || pxDotSort.key === 'w_state' || pxDotSort.key === 'm_state') {
+        const tf = pxDotSort.key[0]; // 'd', 'w', or 'm'
+        const ageA = dotAgeValue(rowA, tf);
+        const ageB = dotAgeValue(rowB, tf);
+        if (ageA !== ageB) {
+          // asc ('EXTREME GREEN' first): smallest age first
+          // desc ('EXTREME RED' first): largest age first
+          return pxDotSort.dir === 'desc' ? (ageB - ageA) : (ageA - ageB);
+        }
+      }
+
+      return a.localeCompare(b);
     });
 
     updatePxDotSortIndicators();
