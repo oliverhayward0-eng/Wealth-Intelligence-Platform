@@ -16934,9 +16934,11 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
       ? ((typeof sheetData !== 'undefined' && sheetData.assets) || [])
       : wlList;
 
-    const tickerSet = new Set();
+const tickerSet = new Set();
     sourceRows.forEach(r => {
-      const raw = (typeof r === 'string') ? r : (r?.ticker || r?.symbol || '');
+      const raw = (typeof r === 'string')
+        ? r
+        : (r?._ticker || r?.ticker || r?.symbol || r?._raw?.ticker || r?._raw?.symbol || '');
       const t = String(raw || '').trim().toUpperCase();
       if (t) tickerSet.add(t);
     });
