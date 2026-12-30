@@ -16709,7 +16709,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     });
   }
 
-  function dotStateClass(state) {
+function dotStateClass(state) {
     const s = String(state || '').toUpperCase();
     if (s === 'GREEN' || s === 'EXTREME_GREEN' || s === 'EXTREME GREEN') return 'px-dot-green';
     if (s === 'RED' || s === 'EXTREME_RED' || s === 'EXTREME RED') return 'px-dot-red';
@@ -16749,6 +16749,30 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
 
   function formatDotStateLabel(val) {
     return String(val ?? '').replace(/_/g, ' ').trim();
+  }
+
+  function pxDotFreshnessHtml_(rows) {
+    let latest = 0;
+    (rows || []).forEach(r => {
+      const t = r && r.updated_at ? Date.parse(String(r.updated_at)) : NaN;
+      if (Number.isFinite(t) && t > latest) latest = t;
+    });
+    if (!latest) {
+      return '<span class="px-dot-freshness stale">⚠ Last scanned: unknown</span>';
+    }
+    const ageHrs = (Date.now() - latest) / 36e5;
+    const label = new Date(latest).toLocaleString(undefined, {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    const stale = ageHrs > 36;
+    return `<span class="px-dot-freshness${stale ? ' stale' : ''}" title="Oldest acceptable scan age: 36h">` +
+      `${stale ? '⚠ STALE · ' : ''}Last scanned: ${escapeHtml(label)}</span>`;
+  }
+
+  function pxFormingBadgeHtml_(row) {
+    const mode = String((row && row.signal_bar_mode) || '').trim();
+    if (!mode.toUpperCase().startsWith('FORMING')) return '';
+    return `<span class="px-forming-badge" title="${escapeHtml(mode)}">FORMING</span>`;
   }
 
   function ageSuffixFromDate(dateStr, unit) {
@@ -16903,16 +16927,14 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
 
     const sourceRows = (pxDotScope === 'assets')
       ? ((typeof sheetData !== 'undefined' && sheetData.assets) || [])
-      : ((typeof sheetData !== 'undefined' && sheetData.watchlist) || []);
+      : ((typeof wlStocks !== 'undefined' && Array.isArray(wlStocks)) ? wlStocks : []);
 
     const tickerSet = new Set();
     sourceRows.forEach(r => {
-      const t = String(r.ticker || r.symbol || '').trim().toUpperCase();
+      const raw = (typeof r === 'string') ? r : (r?.ticker || r?.symbol || '');
+      const t = String(raw || '').trim().toUpperCase();
       if (t) tickerSet.add(t);
     });
-    if (!tickerSet.size && pxDotScope === 'watchlist') {
-      byTicker.forEach((_, t) => tickerSet.add(t));
-    }
 
     const tickers = Array.from(tickerSet).sort((a, b) => {
       if (!pxDotSort.key) return a.localeCompare(b);
@@ -16948,7 +16970,10 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
       const sortLabel = pxDotSort.key
         ? ` · sorted by ${pxDotSort.key} (${pxDotSort.dir === 'asc' ? '↑' : '↓'})`
         : ' (A → Z)';
-      meta.textContent = `${pxDotScope === 'assets' ? 'Assets' : 'Watchlist'} · ${tickers.length} tickers${sortLabel} · Dot_Signals tab`;
+      const scopeLabel = pxDotScope === 'assets' ? 'Assets' : 'Watchlist';
+      meta.innerHTML =
+        `${escapeHtml(scopeLabel)} · ${tickers.length} tickers${escapeHtml(sortLabel)} · Dot_Signals tab` +
+        pxDotFreshnessHtml_(dotRows);
     }
 
     if (!tickers.length) {
@@ -16972,6 +16997,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         ? mapSignalActionTag(row, d, w, m)
         : mapDotToSignalTag(d, w, m, row.alignment_score);
       const signalRule = String(row.signal_rule ?? row.signalRule ?? '').trim();
+      const formingBadge = pxFormingBadgeHtml_(row);
       const ruleCell = signalRule
         ? `<span class="td-dim" style="font-size:11px;white-space:nowrap">${escapeHtml(signalRule)}</span>`
         : `<span class="td-dim">—</span>`;
@@ -16981,7 +17007,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
         <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
         <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
-        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span></td>
+        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}</td>
         <td>${ruleCell}</td>
       </tr>`;
     }).join('');
