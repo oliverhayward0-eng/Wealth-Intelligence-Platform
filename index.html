@@ -16709,7 +16709,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     });
   }
 
-function dotStateClass(state) {
+  function dotStateClass(state) {
     const s = String(state || '').toUpperCase();
     if (s === 'GREEN' || s === 'EXTREME_GREEN' || s === 'EXTREME GREEN') return 'px-dot-green';
     if (s === 'RED' || s === 'EXTREME_RED' || s === 'EXTREME RED') return 'px-dot-red';
@@ -16834,7 +16834,6 @@ function dotStateClass(state) {
     const hasAge = age !== null;
     const MISSING_PENALTY = 1e9;
 
-    // Group buckets: 0 = bullish actionables, 1 = neutral, 2 = bearish actionables, 3 = no data / error
     let bucket = 3;
     let tier = 9;
 
@@ -16851,13 +16850,13 @@ function dotStateClass(state) {
       const descTier = bucket === 2 ? -tier : tier;
       const ageScore = !hasAge
         ? MISSING_PENALTY
-        : (bucket === 2 ? -age : age); // EXTREME RED / RED: oldest first
+        : (bucket === 2 ? -age : age);
       return { bucket: descBucket, tier: descTier, ageScore };
     }
 
     const ageScore = !hasAge
       ? MISSING_PENALTY
-      : (bucket === 0 ? age : -age); // EXTREME GREEN / GREEN: newest first
+      : (bucket === 0 ? age : -age);
     return { bucket, tier, ageScore };
   }
 
