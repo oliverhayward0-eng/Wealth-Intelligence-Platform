@@ -16924,9 +16924,15 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
       if (t) byTicker.set(t, r);
     });
 
+    const wlList =
+      (typeof wlStocks !== 'undefined' && Array.isArray(wlStocks) && wlStocks.length) ? wlStocks :
+      (typeof window !== 'undefined' && Array.isArray(window.wlStocks) && window.wlStocks.length) ? window.wlStocks :
+      (typeof sheetData !== 'undefined' && Array.isArray(sheetData.watchlist)) ? sheetData.watchlist :
+      [];
+
     const sourceRows = (pxDotScope === 'assets')
       ? ((typeof sheetData !== 'undefined' && sheetData.assets) || [])
-      : ((typeof wlStocks !== 'undefined' && Array.isArray(wlStocks)) ? wlStocks : []);
+      : wlList;
 
     const tickerSet = new Set();
     sourceRows.forEach(r => {
