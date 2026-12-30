@@ -16604,6 +16604,36 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         border-color: #f5c84c;
         color: #111318;
       }
+      .px-dot-freshness {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.12);
+        color: #a9b1c1;
+        background: rgba(255,255,255,0.04);
+        margin-left: 8px;
+      }
+      .px-dot-freshness.stale {
+        color: #f5c84c;
+        border-color: rgba(245,200,76,0.45);
+        background: rgba(245,200,76,0.12);
+      }
+      .px-forming-badge {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 5px;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        border-radius: 4px;
+        color: #111318;
+        background: #f5c84c;
+        vertical-align: middle;
+        cursor: help;
+      }
     `;
     document.head.appendChild(style);
   }
