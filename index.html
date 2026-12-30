@@ -16567,185 +16567,249 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   const pxDotSort = { key: null, dir: 'asc' };
 
   function ensurePxDotSortStyle() {
-    if (document.getElementById('px-dot-sort-style')) return;
-    const style = document.createElement('style');
-    style.id = 'px-dot-sort-style';
-    style.textContent = `
-      .px-sort-btn {
-        all: unset;
-        box-sizing: border-box;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        color: inherit;
-        font: inherit;
-        text-transform: inherit;
-        letter-spacing: inherit;
-        cursor: pointer;
-        user-select: none;
+  if (document.getElementById('px-dot-sort-style')) return;
+  const style = document.createElement('style');
+  style.id = 'px-dot-sort-style';
+  style.textContent = `
+    .px-sort-btn {
+      all: unset;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      cursor: pointer;
+      user-select: none;
+    }
+    .px-sort-btn:hover { color: #f5c84c; }
+    .px-sort-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(245, 200, 76, 0.16);
+      border: 1px solid rgba(245, 200, 76, 0.45);
+      color: #f5c84c;
+      font-size: 10px;
+      line-height: 1;
+      font-weight: 700;
+    }
+    .px-sort-btn.is-active .px-sort-ico {
+      background: #f5c84c;
+      border-color: #f5c84c;
+      color: #111318;
+    }
+    .px-dot-freshness {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #a9b1c1;
+      background: rgba(255,255,255,0.04);
+      margin-left: 8px;
+    }
+    .px-dot-freshness.stale {
+      color: #f5c84c;
+      border-color: rgba(245,200,76,0.45);
+      background: rgba(245,200,76,0.12);
+    }
+    .px-forming-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 5px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border-radius: 4px;
+      color: #111318;
+      background: #f5c84c;
+      vertical-align: middle;
+      cursor: help;
+    }
+    .px-dot-view-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 10px 0;
+    }
+    .px-dot-view-btn {
+      all: unset;
+      box-sizing: border-box;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.14);
+      cursor: pointer;
+      user-select: none;
+    }
+    .px-dot-view-btn:hover {
+      border-color: rgba(245, 200, 76, 0.55);
+      color: #f5c84c;
+    }
+    .px-dot-view-btn.is-active {
+      color: #111318;
+      background: #f5c84c;
+      border-color: #f5c84c;
+    }
+    .px-dot-view-note {
+      font-size: 11px;
+      color: #f5c84c;
+      margin-left: 6px;
+    }
+    .px-m-sub, .px-m-score { display: none; }
+
+    @media (max-width: 640px) {
+      .px-dot-pane,
+      .px-dot-header,
+      .px-dot-toolbar,
+      #px-dot-meta,
+      #px-dot-meta .px-dot-scope-toggle,
+      .px-dot-scope-toggle {
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
       }
-      .px-sort-btn:hover { color: #f5c84c; }
-      .px-sort-ico {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 18px;
-        height: 18px;
-        padding: 0 4px;
-        border-radius: 4px;
-        background: rgba(245, 200, 76, 0.16);
-        border: 1px solid rgba(245, 200, 76, 0.45);
-        color: #f5c84c;
-        font-size: 10px;
-        line-height: 1;
-        font-weight: 700;
+
+      #px-dot-meta {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 8px !important;
       }
-      .px-sort-btn.is-active .px-sort-ico {
-        background: #f5c84c;
-        border-color: #f5c84c;
-        color: #111318;
-      }
+
       .px-dot-freshness {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 11px;
-        padding: 3px 8px;
-        border-radius: 999px;
-        border: 1px solid rgba(255,255,255,0.12);
-        color: #a9b1c1;
-        background: rgba(255,255,255,0.04);
-        margin-left: 8px;
+        margin-left: 0;
+        border-radius: 6px;
+        white-space: nowrap;
       }
-      .px-dot-freshness.stale {
-        color: #f5c84c;
-        border-color: rgba(245,200,76,0.45);
-        background: rgba(245,200,76,0.12);
+
+      .px-dot-scope-toggle,
+      #px-dot-scope-watchlist,
+      #px-dot-scope-assets {
+        flex: 1 1 100% !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+
+      #px-dot-scope-watchlist,
+      #px-dot-scope-assets {
+        width: auto !important;
+        min-width: 0 !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+      }
+
+      #px-dot-view-bar {
+        display: flex !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .px-dot-view-btn { flex: 0 0 auto; white-space: nowrap; }
+
+      .px-dot-table,
+      #px-dot-tbody {
+        width: 100%;
+        min-width: 0 !important;
+        table-layout: fixed;
+      }
+      .px-dot-table thead th:nth-child(2),
+      .px-dot-table thead th:nth-child(3),
+      .px-dot-table thead th:nth-child(4),
+      .px-dot-table thead th:nth-child(6),
+      #px-dot-tbody td.px-col-tf,
+      #px-dot-tbody td.px-col-rule {
+        display: none;
+      }
+      .px-dot-table thead th:nth-child(1) { width: 46%; text-align: left; }
+      .px-dot-table thead th:nth-child(5) { width: 54%; text-align: center; }
+      .px-dot-table thead th:nth-child(1) .px-sort-btn,
+      .px-dot-table thead th:nth-child(5) .px-sort-btn { font-size: 0; gap: 0; }
+      .px-dot-table thead th:nth-child(1)::before { content: 'ASSET / D·W'; font-size: 10px; letter-spacing: 0.06em; color: #94a3b8; }
+      .px-dot-table thead th:nth-child(5) .px-sort-btn::before { content: 'SIGNAL'; font-size: 10px; letter-spacing: 0.06em; margin-right: 6px; }
+
+      #px-dot-tbody td {
+        padding: 11px 6px;
+        vertical-align: middle;
+      }
+      #px-dot-tbody td.px-col-ticker { text-align: left; }
+      .px-m-sub {
+        display: block;
+        margin-top: 3px;
+        font-size: 10px;
+        line-height: 1.3;
+        color: #94a3b8;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .px-m-score {
+        display: block;
+        margin-top: 3px;
+        font-size: 10px;
+        line-height: 1.25;
+        color: #94a3b8;
       }
       .px-forming-badge {
-        display: inline-block;
-        margin-left: 6px;
-        padding: 1px 5px;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        border-radius: 4px;
-        color: #111318;
-        background: #f5c84c;
-        vertical-align: middle;
-        cursor: help;
+        display: block;
+        width: fit-content;
+        margin: 4px auto 0;
       }
-      .px-dot-view-bar {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        margin: 0 0 10px 0;
-      }
-      .px-dot-view-btn {
-        all: unset;
-        box-sizing: border-box;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 11px;
-        font-weight: 600;
-        color: #cbd5e1;
-        background: rgba(255,255,255,0.04);
-        border: 1px solid rgba(255,255,255,0.14);
-        cursor: pointer;
-        user-select: none;
-      }
-      .px-dot-view-btn:hover {
-        border-color: rgba(245, 200, 76, 0.55);
-        color: #f5c84c;
-      }
-      .px-dot-view-btn.is-active {
-        color: #111318;
-        background: #f5c84c;
-        border-color: #f5c84c;
-      }
-      .px-dot-view-note {
-        font-size: 11px;
-        color: #f5c84c;
-        margin-left: 6px;
-      }
-      .px-m-sub, .px-m-score { display: none; }
+    }
+  `;
+  document.head.appendChild(style);
+}
 
-      @media (max-width: 640px) {
-        #px-dot-meta {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 6px;
-        }
-        .px-dot-freshness {
-          margin-left: 0;
-          border-radius: 6px;
-          white-space: nowrap;
-        }
-        #px-dot-view-bar {
-          display: flex !important;
-          flex-wrap: nowrap;
-          overflow-x: auto;
-          gap: 6px;
-          padding-bottom: 4px;
-          -webkit-overflow-scrolling: touch;
-        }
-        .px-dot-view-btn { flex: 0 0 auto; white-space: nowrap; }
+function ensurePxDotViewBar(tbody) {
+  ensurePxDotSortStyle();
+  const table = tbody ? tbody.closest('table') : null;
+  if (!table || !table.parentNode) return;
+  table.classList.add('px-dot-table');
 
-        .px-dot-table,
-        #px-dot-tbody {
-          width: 100%;
-          min-width: 0 !important;
-          table-layout: fixed;
-        }
-        .px-dot-table thead th:nth-child(2),
-        .px-dot-table thead th:nth-child(3),
-        .px-dot-table thead th:nth-child(4),
-        .px-dot-table thead th:nth-child(6),
-        #px-dot-tbody td.px-col-tf,
-        #px-dot-tbody td.px-col-rule {
-          display: none;
-        }
-        .px-dot-table thead th:nth-child(1) { width: 46%; text-align: left; }
-        .px-dot-table thead th:nth-child(5) { width: 54%; text-align: center; }
-        .px-dot-table thead th:nth-child(1) .px-sort-btn,
-        .px-dot-table thead th:nth-child(5) .px-sort-btn { font-size: 0; gap: 0; }
-        .px-dot-table thead th:nth-child(1)::before { content: 'ASSET / D·W'; font-size: 10px; letter-spacing: 0.06em; color: #94a3b8; }
-        .px-dot-table thead th:nth-child(5) .px-sort-btn::before { content: 'SIGNAL'; font-size: 10px; letter-spacing: 0.06em; margin-right: 6px; }
-
-        #px-dot-tbody td {
-          padding: 11px 6px;
-          vertical-align: middle;
-        }
-        #px-dot-tbody td.px-col-ticker { text-align: left; }
-        .px-m-sub {
-          display: block;
-          margin-top: 3px;
-          font-size: 10px;
-          line-height: 1.3;
-          color: #94a3b8;
-          font-weight: 500;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .px-m-score {
-          display: block;
-          margin-top: 3px;
-          font-size: 10px;
-          line-height: 1.25;
-          color: #94a3b8;
-        }
-        .px-forming-badge {
-          display: block;
-          width: fit-content;
-          margin: 4px auto 0;
-        }
-      }
+  let bar = document.getElementById('px-dot-view-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'px-dot-view-bar';
+    bar.className = 'px-dot-view-bar';
+    bar.innerHTML = `
+      <button type="button" class="px-dot-view-btn" data-px-view="ALL">All</button>
+      <button type="button" class="px-dot-view-btn" data-px-view="TOP_10_BUYS">Top 10 Buys</button>
+      <button type="button" class="px-dot-view-btn" data-px-view="FORMING_BUYS">Forming Buys</button>
+      <span id="px-dot-view-note" class="px-dot-view-note"></span>
     `;
-    document.head.appendChild(style);
+    table.parentNode.insertBefore(bar, table);
   }
+
+  bar.style.display = (pxDotScope === 'watchlist') ? 'inline-flex' : 'none';
+  bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-px-view') === pxDotViewMode);
+  });
+}
+
+// Inside renderPxDotPane(), right after ensurePxDotViewBar(tbody):
+const pane = tbody.closest('.px-dot-pane, .card, section, div');
+if (pane) {
+  pane.style.maxWidth = '100%';
+  pane.style.overflowX = 'visible';
+}
 
   function ensurePxDotViewBar(tbody) {
     ensurePxDotSortStyle();
