@@ -16564,7 +16564,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   let pxDotLoaded = false;
   let pxDotViewMode = 'ALL'; // 'ALL' | 'TOP_10_BUYS' | 'FORMING_BUYS'
 
-  const pxDotSort = { key: null, dir: 'asc' }; // 'asc': EXTREME GREEN (newest->oldest) -> GREEN (newest->oldest) | 'desc': EXTREME RED (oldest->newest) -> RED (oldest->newest)
+  const pxDotSort = { key: null, dir: 'asc' };
 
   function ensurePxDotSortStyle() {
     if (document.getElementById('px-dot-sort-style')) return;
@@ -16669,6 +16669,80 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         color: #f5c84c;
         margin-left: 6px;
       }
+      .px-m-sub, .px-m-score { display: none; }
+
+      @media (max-width: 640px) {
+        #px-dot-meta {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 6px;
+        }
+        .px-dot-freshness {
+          margin-left: 0;
+          border-radius: 6px;
+          white-space: nowrap;
+        }
+        #px-dot-view-bar {
+          display: flex !important;
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          gap: 6px;
+          padding-bottom: 4px;
+          -webkit-overflow-scrolling: touch;
+        }
+        .px-dot-view-btn { flex: 0 0 auto; white-space: nowrap; }
+
+        .px-dot-table,
+        #px-dot-tbody {
+          width: 100%;
+          min-width: 0 !important;
+          table-layout: fixed;
+        }
+        .px-dot-table thead th:nth-child(2),
+        .px-dot-table thead th:nth-child(3),
+        .px-dot-table thead th:nth-child(4),
+        .px-dot-table thead th:nth-child(6),
+        #px-dot-tbody td.px-col-tf,
+        #px-dot-tbody td.px-col-rule {
+          display: none;
+        }
+        .px-dot-table thead th:nth-child(1) { width: 46%; text-align: left; }
+        .px-dot-table thead th:nth-child(5) { width: 54%; text-align: center; }
+        .px-dot-table thead th:nth-child(1) .px-sort-btn,
+        .px-dot-table thead th:nth-child(5) .px-sort-btn { font-size: 0; gap: 0; }
+        .px-dot-table thead th:nth-child(1)::before { content: 'ASSET / D·W'; font-size: 10px; letter-spacing: 0.06em; color: #94a3b8; }
+        .px-dot-table thead th:nth-child(5) .px-sort-btn::before { content: 'SIGNAL'; font-size: 10px; letter-spacing: 0.06em; margin-right: 6px; }
+
+        #px-dot-tbody td {
+          padding: 11px 6px;
+          vertical-align: middle;
+        }
+        #px-dot-tbody td.px-col-ticker { text-align: left; }
+        .px-m-sub {
+          display: block;
+          margin-top: 3px;
+          font-size: 10px;
+          line-height: 1.3;
+          color: #94a3b8;
+          font-weight: 500;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .px-m-score {
+          display: block;
+          margin-top: 3px;
+          font-size: 10px;
+          line-height: 1.25;
+          color: #94a3b8;
+        }
+        .px-forming-badge {
+          display: block;
+          width: fit-content;
+          margin: 4px auto 0;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -16677,6 +16751,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     ensurePxDotSortStyle();
     const table = tbody ? tbody.closest('table') : null;
     if (!table || !table.parentNode) return;
+    table.classList.add('px-dot-table');
 
     let bar = document.getElementById('px-dot-view-bar');
     if (!bar) {
@@ -16805,6 +16880,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   function ensurePxDotSortHeaders(tbody) {
     ensurePxDotSortStyle();
     const table = tbody ? tbody.closest('table') : null;
+    if (table) table.classList.add('px-dot-table');
     const headerRow = table ? table.querySelector('thead tr') : null;
     if (!headerRow) return;
 
@@ -17091,12 +17167,16 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
       : wlList;
 
     const tickerSet = new Set();
+    const nameByTicker = new Map();
     sourceRows.forEach(r => {
       const raw = (typeof r === 'string')
         ? r
         : (r?._ticker || r?.ticker || r?.symbol || r?._raw?.ticker || r?._raw?.symbol || '');
       const t = String(raw || '').trim().toUpperCase();
-      if (t) tickerSet.add(t);
+      if (!t) return;
+      tickerSet.add(t);
+      const nm = (typeof r === 'object' && r) ? String(r.name || r._raw?.name || '').trim() : '';
+      if (nm && !nameByTicker.has(t)) nameByTicker.set(t, nm);
     });
 
     let tickers = Array.from(tickerSet);
@@ -17184,6 +17264,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
 
     tbody.innerHTML = tickers.map(t => {
       const row = byTicker.get(t) || {};
+      const name = String(row.name || nameByTicker.get(t) || '').trim();
       const d = String(row.d_state || 'NO_DATA').toUpperCase();
       const w = String(row.w_state || 'NO_DATA').toUpperCase();
       const m = String(row.m_state || 'NO_DATA').toUpperCase();
@@ -17203,13 +17284,26 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         ? `<span class="td-dim" style="font-size:11px;white-space:nowrap">${escapeHtml(signalRule)}</span>`
         : `<span class="td-dim">—</span>`;
 
+      const alignLabel = String(row.alignment_score || '').trim();
+      const barsNum = (row.d_bars_since !== undefined && row.d_bars_since !== '') ? `${row.d_bars_since}d` : '';
+      const scoreSub = [alignLabel, barsNum].filter(Boolean).join(' · ');
+      const mobileSub = [name, `1D ${formatDotStateLabel(d)}${barsSince} · 1W ${formatDotStateLabel(w)}${wAge}`]
+        .filter(Boolean)
+        .join(' · ');
+
       return `<tr>
-        <td class="td-gold" style="font-weight:700">${escapeHtml(t)}</td>
-        <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
-        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}</td>
-        <td>${ruleCell}</td>
+        <td class="px-col-ticker td-gold" style="font-weight:700">
+          ${escapeHtml(t)}
+          <span class="px-m-sub" title="${escapeHtml(mobileSub)}">${escapeHtml(mobileSub)}</span>
+        </td>
+        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
+        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
+        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
+        <td class="px-col-signal">
+          <span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}
+          ${scoreSub ? `<span class="px-m-score">${escapeHtml(scoreSub)}</span>` : ''}
+        </td>
+        <td class="px-col-rule">${ruleCell}</td>
       </tr>`;
     }).join('');
   };
