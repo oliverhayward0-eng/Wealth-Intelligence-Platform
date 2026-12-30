@@ -16562,6 +16562,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
 (function() {
   let pxDotScope = 'watchlist';
   let pxDotLoaded = false;
+  let pxDotViewMode = 'ALL'; // 'ALL' | 'TOP_10_BUYS' | 'FORMING_BUYS'
 
   const pxDotSort = { key: null, dir: 'asc' }; // 'asc': EXTREME GREEN (newest->oldest) -> GREEN (newest->oldest) | 'desc': EXTREME RED (oldest->newest) -> RED (oldest->newest)
 
@@ -16634,8 +16635,152 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
         vertical-align: middle;
         cursor: help;
       }
+      .px-dot-view-bar {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 10px 0;
+      }
+      .px-dot-view-btn {
+        all: unset;
+        box-sizing: border-box;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #cbd5e1;
+        background: rgba(255,255,255,0.04);
+        border: 1px solid rgba(255,255,255,0.14);
+        cursor: pointer;
+        user-select: none;
+      }
+      .px-dot-view-btn:hover {
+        border-color: rgba(245, 200, 76, 0.55);
+        color: #f5c84c;
+      }
+      .px-dot-view-btn.is-active {
+        color: #111318;
+        background: #f5c84c;
+        border-color: #f5c84c;
+      }
+      .px-dot-view-note {
+        font-size: 11px;
+        color: #f5c84c;
+        margin-left: 6px;
+      }
     `;
     document.head.appendChild(style);
+  }
+
+  function ensurePxDotViewBar(tbody) {
+    ensurePxDotSortStyle();
+    const table = tbody ? tbody.closest('table') : null;
+    if (!table || !table.parentNode) return;
+
+    let bar = document.getElementById('px-dot-view-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'px-dot-view-bar';
+      bar.className = 'px-dot-view-bar';
+      bar.innerHTML = `
+        <button type="button" class="px-dot-view-btn" data-px-view="ALL">All</button>
+        <button type="button" class="px-dot-view-btn" data-px-view="TOP_10_BUYS">Top 10 Buys</button>
+        <button type="button" class="px-dot-view-btn" data-px-view="FORMING_BUYS">Forming Buys</button>
+        <span id="px-dot-view-note" class="px-dot-view-note"></span>
+      `;
+      table.parentNode.insertBefore(bar, table);
+    }
+
+    bar.style.display = (pxDotScope === 'watchlist') ? 'inline-flex' : 'none';
+    bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-px-view') === pxDotViewMode);
+    });
+  }
+
+  function hasScanError(row) {
+    return ['d_state', 'w_state', 'm_state'].some(
+      k => String(row?.[k] || '').trim().toUpperCase() === 'ERROR'
+    );
+  }
+
+  function getFormingKind(row) {
+    const mode = String(row?.signal_bar_mode || '').trim();
+    if (!mode.toUpperCase().startsWith('FORMING')) return null;
+    if (mode.includes('BUY Strategy #1 (1M)') || mode.includes('BUY Strategy #2 (1W)')) {
+      return 'BUY_PENDING';
+    }
+    if (mode.includes('SELL Strategy #2')) {
+      return 'SELL_PENDING';
+    }
+    return 'OTHER_FORMING';
+  }
+
+  function isChartBuyParity(row) {
+    if (!row || hasScanError(row)) return false;
+
+    const action = String(row.signal_action || '').trim().toUpperCase();
+    const stoch100 = String(row.w_stoch_rsi_100 || '').trim().toUpperCase() === 'TRUE';
+    const wt1BelowZero = String(row.w_wt1_vs_zero || '').trim().toUpperCase() === 'BELOW_ZERO';
+    const dState = String(row.d_state || '').trim().toUpperCase();
+    const wState = String(row.w_state || '').trim().toUpperCase();
+    const mState = String(row.m_state || '').trim().toUpperCase();
+
+    if (action === 'CONFLICT · WAIT' || action === 'SELL' || stoch100) return false;
+
+    const mGreen = mState === 'GREEN' || mState === 'EXTREME_GREEN';
+    const wGreen = wState === 'GREEN' || wState === 'EXTREME_GREEN';
+    const dNotExtremeRed = dState !== 'EXTREME_RED';
+
+    return mGreen && wGreen && wt1BelowZero && dNotExtremeRed;
+  }
+
+  function selectWatchlistTop10(tickers, byTicker, mode) {
+    const rows = tickers
+      .map(t => ({ ticker: t, row: byTicker.get(t) }))
+      .filter(({ row }) => {
+        if (!row || hasScanError(row)) return false;
+        const formingKind = getFormingKind(row);
+
+        if (mode === 'TOP_10_BUYS') {
+          const isClosed = String(row.signal_bar_mode || '').trim().toUpperCase() === 'CLOSED';
+          const isBuy = String(row.signal_action || '').trim().toUpperCase() === 'BUY';
+          return isClosed && isBuy && isChartBuyParity(row);
+        }
+
+        if (mode === 'FORMING_BUYS') {
+          if (formingKind !== 'BUY_PENDING') return false;
+          const action = String(row.signal_action || '').trim().toUpperCase();
+          const stoch100 = String(row.w_stoch_rsi_100 || '').trim().toUpperCase() === 'TRUE';
+          return action !== 'CONFLICT · WAIT' && action !== 'SELL' && !stoch100;
+        }
+
+        return false;
+      });
+
+    rows.sort((a, b) => {
+      const scoreA = Number.isFinite(Number(a.row?.alignment_score)) ? Number(a.row.alignment_score) : -Infinity;
+      const scoreB = Number.isFinite(Number(b.row?.alignment_score)) ? Number(b.row.alignment_score) : -Infinity;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+
+      const barsA = Number.isFinite(Number(a.row?.d_bars_since)) ? Number(a.row.d_bars_since) : 9999;
+      const barsB = Number.isFinite(Number(b.row?.d_bars_since)) ? Number(b.row.d_bars_since) : 9999;
+      if (barsA !== barsB) return barsA - barsB;
+
+      return a.ticker.localeCompare(b.ticker);
+    });
+
+    return rows.slice(0, 10).map(x => x.ticker);
+  }
+
+  function isDotScanStale_(rows) {
+    let latest = 0;
+    (rows || []).forEach(r => {
+      const t = r && r.updated_at ? Date.parse(String(r.updated_at)) : NaN;
+      if (Number.isFinite(t) && t > latest) latest = t;
+    });
+    if (!latest) return true;
+    return ((Date.now() - latest) / 36e5) > 36;
   }
 
   function normalizeStateKey(val) {
@@ -16694,6 +16839,15 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
   if (!window.__pxDotSortBound) {
     window.__pxDotSortBound = true;
     document.addEventListener('click', (e) => {
+      const viewBtn = e.target.closest('.px-dot-view-btn[data-px-view]');
+      if (viewBtn) {
+        pxDotViewMode = viewBtn.getAttribute('data-px-view') || 'ALL';
+        if (typeof window.renderPxDotPane === 'function') {
+          window.renderPxDotPane();
+        }
+        return;
+      }
+
       const btn = e.target.closest('.px-sort-btn[data-sort-key]');
       if (!btn) return;
       const key = btn.getAttribute('data-sort-key');
@@ -16869,6 +17023,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
 
   window.pxDotSetScope = function(scope) {
     pxDotScope = (scope === 'assets') ? 'assets' : 'watchlist';
+    if (pxDotScope !== 'watchlist') pxDotViewMode = 'ALL';
     const bW = document.getElementById('px-dot-scope-watchlist');
     const bA = document.getElementById('px-dot-scope-assets');
     if (bW) bW.classList.toggle('pg-horizon-active', pxDotScope === 'watchlist');
@@ -16914,6 +17069,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
     if (!tbody) return;
 
     ensurePxDotSortHeaders(tbody);
+    ensurePxDotViewBar(tbody);
     await ensureDotSignalsData();
 
     const dotRows = (typeof sheetData !== 'undefined' && Array.isArray(sheetData.dotSignals))
@@ -16934,7 +17090,7 @@ window.addEventListener('load', () => { const ev = document.querySelector('#me-c
       ? ((typeof sheetData !== 'undefined' && sheetData.assets) || [])
       : wlList;
 
-const tickerSet = new Set();
+    const tickerSet = new Set();
     sourceRows.forEach(r => {
       const raw = (typeof r === 'string')
         ? r
@@ -16943,40 +17099,75 @@ const tickerSet = new Set();
       if (t) tickerSet.add(t);
     });
 
-    const tickers = Array.from(tickerSet).sort((a, b) => {
-      if (!pxDotSort.key) return a.localeCompare(b);
+    let tickers = Array.from(tickerSet);
+    let viewCount = tickers.length;
 
-      const rowA = byTicker.get(a) || {};
-      const rowB = byTicker.get(b) || {};
-      const dA = String(rowA.d_state || 'NO_DATA').toUpperCase();
-      const wA = String(rowA.w_state || 'NO_DATA').toUpperCase();
-      const mA = String(rowA.m_state || 'NO_DATA').toUpperCase();
-      const dB = String(rowB.d_state || 'NO_DATA').toUpperCase();
-      const wB = String(rowB.w_state || 'NO_DATA').toUpperCase();
-      const mB = String(rowB.m_state || 'NO_DATA').toUpperCase();
+    if (pxDotScope === 'watchlist' && (pxDotViewMode === 'TOP_10_BUYS' || pxDotViewMode === 'FORMING_BUYS')) {
+      const fullMatches = tickers.filter(t => {
+        const row = byTicker.get(t);
+        if (!row || hasScanError(row)) return false;
+        const formingKind = getFormingKind(row);
+        if (pxDotViewMode === 'TOP_10_BUYS') {
+          const isClosed = String(row.signal_bar_mode || '').trim().toUpperCase() === 'CLOSED';
+          const isBuy = String(row.signal_action || '').trim().toUpperCase() === 'BUY';
+          return isClosed && isBuy && isChartBuyParity(row);
+        }
+        const action = String(row.signal_action || '').trim().toUpperCase();
+        const stoch100 = String(row.w_stoch_rsi_100 || '').trim().toUpperCase() === 'TRUE';
+        return formingKind === 'BUY_PENDING' && action !== 'CONFLICT · WAIT' && action !== 'SELL' && !stoch100;
+      });
+      viewCount = fullMatches.length;
+      tickers = selectWatchlistTop10(tickers, byTicker, pxDotViewMode);
+    } else {
+      tickers.sort((a, b) => {
+        if (!pxDotSort.key) return a.localeCompare(b);
 
-      let cmp = 0;
-      if (pxDotSort.key === 'd_state' || pxDotSort.key === 'w_state' || pxDotSort.key === 'm_state') {
-        const tf = pxDotSort.key[0];
-        const stateA = pxDotSort.key === 'd_state' ? dA : (pxDotSort.key === 'w_state' ? wA : mA);
-        const stateB = pxDotSort.key === 'd_state' ? dB : (pxDotSort.key === 'w_state' ? wB : mB);
-        cmp = compareDotPriority(
-          dotPriorityKey(rowA, stateA, tf, pxDotSort.dir),
-          dotPriorityKey(rowB, stateB, tf, pxDotSort.dir)
-        );
-      } else if (pxDotSort.key === 'signal_action') {
-        cmp = signalSortRank(rowA, dA, wA, mA, pxDotSort.dir) - signalSortRank(rowB, dB, wB, mB, pxDotSort.dir);
-      }
+        const rowA = byTicker.get(a) || {};
+        const rowB = byTicker.get(b) || {};
+        const dA = String(rowA.d_state || 'NO_DATA').toUpperCase();
+        const wA = String(rowA.w_state || 'NO_DATA').toUpperCase();
+        const mA = String(rowA.m_state || 'NO_DATA').toUpperCase();
+        const dB = String(rowB.d_state || 'NO_DATA').toUpperCase();
+        const wB = String(rowB.w_state || 'NO_DATA').toUpperCase();
+        const mB = String(rowB.m_state || 'NO_DATA').toUpperCase();
 
-      return cmp !== 0 ? cmp : a.localeCompare(b);
-    });
+        let cmp = 0;
+        if (pxDotSort.key === 'd_state' || pxDotSort.key === 'w_state' || pxDotSort.key === 'm_state') {
+          const tf = pxDotSort.key[0];
+          const stateA = pxDotSort.key === 'd_state' ? dA : (pxDotSort.key === 'w_state' ? wA : mA);
+          const stateB = pxDotSort.key === 'd_state' ? dB : (pxDotSort.key === 'w_state' ? wB : mB);
+          cmp = compareDotPriority(
+            dotPriorityKey(rowA, stateA, tf, pxDotSort.dir),
+            dotPriorityKey(rowB, stateB, tf, pxDotSort.dir)
+          );
+        } else if (pxDotSort.key === 'signal_action') {
+          cmp = signalSortRank(rowA, dA, wA, mA, pxDotSort.dir) - signalSortRank(rowB, dB, wB, mB, pxDotSort.dir);
+        }
+
+        return cmp !== 0 ? cmp : a.localeCompare(b);
+      });
+    }
 
     updatePxDotSortIndicators();
 
+    const noteEl = document.getElementById('px-dot-view-note');
+    if (noteEl) {
+      if (pxDotScope === 'watchlist' && pxDotViewMode === 'TOP_10_BUYS') {
+        noteEl.textContent = `Showing ${tickers.length} of ${viewCount} closed-bar BUY matches`;
+      } else if (pxDotScope === 'watchlist' && pxDotViewMode === 'FORMING_BUYS') {
+        const staleWarn = isDotScanStale_(dotRows) ? ' · ⚠ Scan is STALE (forming bar may be outdated)' : '';
+        noteEl.textContent = `Showing ${tickers.length} of ${viewCount} forming BUY candidates${staleWarn}`;
+      } else {
+        noteEl.textContent = '';
+      }
+    }
+
     if (meta) {
-      const sortLabel = pxDotSort.key
-        ? ` · sorted by ${pxDotSort.key} (${pxDotSort.dir === 'asc' ? '↑' : '↓'})`
-        : ' (A → Z)';
+      const sortLabel = (pxDotScope === 'watchlist' && pxDotViewMode !== 'ALL')
+        ? ` · ${pxDotViewMode === 'TOP_10_BUYS' ? 'Top 10 Buys (closed)' : 'Forming Buys (top 10 early)'}`
+        : (pxDotSort.key
+          ? ` · sorted by ${pxDotSort.key} (${pxDotSort.dir === 'asc' ? '↑' : '↓'})`
+          : ' (A → Z)');
       const scopeLabel = pxDotScope === 'assets' ? 'Assets' : 'Watchlist';
       meta.innerHTML =
         `${escapeHtml(scopeLabel)} · ${tickers.length} tickers${escapeHtml(sortLabel)} · Dot_Signals tab` +
@@ -16984,7 +17175,10 @@ const tickerSet = new Set();
     }
 
     if (!tickers.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="td-dim" style="text-align:center;padding:20px">No tickers found in ${escapeHtml(pxDotScope)}.</td></tr>`;
+      const emptyMsg = (pxDotScope === 'watchlist' && pxDotViewMode !== 'ALL')
+        ? `No matching tickers for ${pxDotViewMode === 'TOP_10_BUYS' ? 'Top 10 Buys' : 'Forming Buys'}.`
+        : `No tickers found in ${escapeHtml(pxDotScope)}.`;
+      tbody.innerHTML = `<tr><td colspan="6" class="td-dim" style="text-align:center;padding:20px">${escapeHtml(emptyMsg)}</td></tr>`;
       return;
     }
 
