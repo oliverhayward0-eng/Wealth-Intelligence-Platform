@@ -16708,7 +16708,7 @@ function ensurePxDotSortStyle() {
         gap: 8px !important;
         width: 100% !important;
       }
-      #px-dot-scope-watchlist, #px-dot-scope-assets {
+#px-dot-scope-watchlist, #px-dot-scope-assets {
         width: 100% !important;
         min-width: 0 !important;
         white-space: nowrap !important;
@@ -16718,6 +16718,34 @@ function ensurePxDotSortStyle() {
         margin-left: 0;
         border-radius: 6px;
         white-space: nowrap;
+      }
+      .px-dot-table-wrap > table.px-dot-table,
+      table.px-dot-table {
+        table-layout: fixed !important;
+        min-width: 680px !important;
+        width: 100% !important;
+      }
+      .px-dot-table th:nth-child(1),
+      .px-dot-table td:nth-child(1) {
+        width: 11% !important;
+      }
+      .px-dot-table th:nth-child(2),
+      .px-dot-table td:nth-child(2) {
+        width: 15% !important;
+      }
+      .px-dot-table th:nth-child(3),
+      .px-dot-table td:nth-child(3) {
+        width: 23% !important;
+        white-space: normal !important;
+        line-height: 1.25;
+      }
+      .px-dot-table th:nth-child(4),
+      .px-dot-table td:nth-child(4),
+      .px-dot-table th:nth-child(5),
+      .px-dot-table td:nth-child(5),
+      .px-dot-table th:nth-child(6),
+      .px-dot-table td:nth-child(6) {
+        width: 17% !important;
       }
     }
   `;
