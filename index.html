@@ -15192,12 +15192,34 @@ const MP_RULE = {
   AVG_DOWN: -20,
   EXIT_MODE: 'D_1W_ONLY' // 'D_1W_ONLY' | 'C_TIERED' | 'A_LEGACY'
 };
-function mpBarClosed(tf, bar) {
-  const today = opxKey(new Date()), ld = bar.ld || bar.d; let end;
-  if (tf === '1D') end = ld;
-  else if (tf === '1W') { const d = new Date(mpIsoMonday(ld) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 4); end = d.toISOString().slice(0, 10); }
-  else end = new Date(Date.UTC(+ld.slice(0, 4), +ld.slice(5, 7), 0)).toISOString().slice(0, 10);
-  return today > end;
+function mpBarClosed(tf, bar, liveMeta) {
+  if (!bar) return false;
+  const ld = bar.ld || bar.d;
+  let end = ld;
+  if (tf === '1W') {
+    const d = new Date(mpIsoMonday(ld) + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 4);
+    end = d.toISOString().slice(0, 10);
+  } else if (tf === '1M') {
+    end = new Date(Date.UTC(+ld.slice(0, 4), +ld.slice(5, 7), 0)).toISOString().slice(0, 10);
+  }
+
+  const today = (liveMeta && liveMeta.exchangeToday) || opxKey(new Date());
+  if (today > end) return true;
+
+  // Live session precision: recognize today's bar as CLOSED once exchange bell + 15m grace elapsed
+  if (liveMeta && liveMeta.regularEndSec && liveMeta.nowSec && liveMeta.exchangeTz) {
+    const regEndDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: liveMeta.exchangeTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date(liveMeta.regularEndSec * 1000));
+    if (regEndDate === ld && ld === end && liveMeta.nowSec >= liveMeta.regularEndSec + 900) {
+      return true;
+    }
+  }
+  return false;
 }
 function mpRuleHits(tf, r) {
   const h = [];
@@ -15216,9 +15238,10 @@ function mpIsPrimaryExit(x) {
 function mpActionEngine() {
   if (!MP.rows || !MP.rows.length) return null;
   const E = { closed: [], forming: [], bars: {} };
+  const liveMeta = MP.meta || null;
   ['1M', '1W', '1D'].forEach(tf => {
     const S = mpSeries(tf); if (!S.length) return;
-    const n = S.length, last = S[n - 1], closed = mpBarClosed(tf, last), ci = closed ? n - 1 : n - 2;
+    const n = S.length, last = S[n - 1], closed = mpBarClosed(tf, last, liveMeta), ci = closed ? n - 1 : n - 2;
     E.bars[tf] = { closed: ci >= 0 ? S[ci].d : null, open: closed ? null : last.d };
     if (ci >= 0) mpRuleHits(tf, S[ci]).forEach(x => { x.date = S[ci].d; E.closed.push(x); });
     if (!closed) mpRuleHits(tf, last).forEach(x => { x.date = last.d; E.forming.push(x); });
