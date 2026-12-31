@@ -16613,10 +16613,17 @@ function ensurePxDotSortStyle() {
   document.head.appendChild(style);
 }
 
-  function ensurePxDotViewBar(tbody) {
+function ensurePxDotViewBar(tbody) {
     ensurePxDotSortStyle();
     const table = tbody ? tbody.closest('table') : null;
     if (!table || !table.parentNode) return;
+    table.classList.add('px-dot-table');
+
+    const pane = tbody.closest('.px-dot-pane, .card, section, div');
+    if (pane) {
+      pane.style.maxWidth = '100%';
+      pane.style.overflowX = 'visible';
+    }
 
     let bar = document.getElementById('px-dot-view-bar');
     if (!bar) {
