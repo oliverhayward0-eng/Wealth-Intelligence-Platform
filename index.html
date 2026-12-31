@@ -16749,9 +16749,17 @@ function ensurePxDotViewBar(tbody) {
     return dir === 'desc' ? -base : base;
   }
 
-  function ensurePxDotSortHeaders(tbody) {
+function ensurePxDotSortHeaders(tbody) {
     ensurePxDotSortStyle();
     const table = tbody ? tbody.closest('table') : null;
+    if (table) table.classList.add('px-dot-table');
+
+    const pane = tbody && tbody.closest('.px-dot-pane, .card, section, div');
+    if (pane) {
+      pane.style.maxWidth = '100%';
+      pane.style.overflowX = 'visible';
+    }
+
     const headerRow = table ? table.querySelector('thead tr') : null;
     if (!headerRow) return;
 
