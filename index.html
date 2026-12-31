@@ -17052,7 +17052,7 @@ function syncPxDotTableLayout(tbody) {
     table.style.setProperty('max-width', 'none', 'important');
     table.style.setProperty('table-layout', 'auto', 'important');
 
-    const wrap = table.parentElement;
+   const wrap = table.parentElement;
     if (wrap) {
       wrap.classList.add('px-dot-table-wrap');
       wrap.style.setProperty('display', 'block', 'important');
@@ -17064,7 +17064,6 @@ function syncPxDotTableLayout(tbody) {
       wrap.style.webkitOverflowScrolling = 'touch';
       wrap.style.overscrollBehaviorX = 'contain';
     }
-}
 
     const details = tbody.closest('.px-dot-details, details');
     if (details) {
@@ -17083,7 +17082,6 @@ function syncPxDotTableLayout(tbody) {
       { key: 'w_state',       label: 'Week dot status' },
       { key: 'm_state',       label: 'Month dot status' }
     ];
-
     headerRow.innerHTML = defs.map(({ key, label }) => {
       if (!key) return `<th>${escapeHtml(label)}</th>`;
       const active = pxDotSort && pxDotSort.key === key;
