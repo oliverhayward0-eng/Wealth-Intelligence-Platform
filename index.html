@@ -15138,24 +15138,29 @@ function mpEma(a, L, seedSma) { // null-tolerant EMA; seedSma true = SMA seed af
     else { prev = v * k + prev * (1 - k); o[i] = prev; } }
   return o;
 }
-function mpSma(a, L) { const o = new Array(a.length).fill(null); for (let i = L - 1; i < a.length; i++) { let t = 0, ok = true; for (let j = i - L + 1; j <= i; j++) { if (a[j] === null) { ok = false; break; } t += a[j]; } if (ok) o[i] = t / L; } return o; }
+function mpSma(a, L) { const o = new Array(a.length).fill(null); for (let i = L - 1; i < a.length; i++) { let t = 0, ok = true; for (let j = i - L + 1; j <= i; j++) { if (a[j] === null || !isFinite(a[j])) { ok = false; break; } t += a[j]; } if (ok) o[i] = t / L; } return o; }
 function mpIndicators(R) { // R: [{o,h,l,c}] -> adds ema[8], wt1, wt2, gd, rd, tag, piv, rsi, srsi, ext, macd, sig, hist (in place)
   const c = MP.ctl || {}, n = R.length, thr = c.thr || 53;
   const wc = +c.wtc || 9, wa = +c.wta || 12, ws = +c.wts || 3, rl = +c.rsi || 14, sl = +c.srl || 14, ss = +c.srs || 3;
   const C = R.map(r => r.c);
   const E = MP_EMA_N.map(L => mpEma(C, L, true)); R.forEach((r, i) => { r.ema = E.map(e => e[i]); });
   // WaveTrend (LazyBear): ap = hlc3, esa = EMA(ap, wc), d = EMA(|ap-esa|, wc), ci = (ap-esa)/(0.015 d), wt1 = EMA(ci, wa), wt2 = SMA(wt1, ws)
-  const ap = R.map(r => (r.h + r.l + r.c) / 3), esa = mpEma(ap, wc, false), d = mpEma(ap.map((v, i) => Math.abs(v - esa[i])), wc, false);
-  const ci = ap.map((v, i) => d[i] ? (v - esa[i]) / (0.015 * d[i]) : null), wt1 = mpEma(ci, wa, false).map((v, i) => i < wc + wa ? null : v), wt2 = mpSma(wt1, ws);
+  const ap = R.map(r => (r.h + r.l + r.c) / 3);
+  const esa = mpEma(ap, wc, false);
+  const absDiff = ap.map((v, i) => (esa[i] === null || !isFinite(v) ? null : Math.abs(v - esa[i])));
+  const d = mpEma(absDiff, wc, false);
+  const ci = ap.map((v, i) => (esa[i] !== null && d[i] !== null && d[i] > 1e-12 && isFinite(v) ? (v - esa[i]) / (0.015 * d[i]) : null));
+  const wt1 = mpEma(ci, wa, false).map((v, i) => (i < wc + wa || !isFinite(v) ? null : v));
+  const wt2 = mpSma(wt1, ws);
   R.forEach((r, i) => { r.wt1 = wt1[i]; r.wt2 = wt2[i]; r.gd = false; r.rd = false; r.tag = ''; r.ext = false; r.piv = null;
     if (i > 0 && wt1[i] !== null && wt2[i] !== null && wt1[i - 1] !== null && wt2[i - 1] !== null) {
       r.gd = wt1[i - 1] <= wt2[i - 1] && wt1[i] > wt2[i]; r.rd = wt1[i - 1] >= wt2[i - 1] && wt1[i] < wt2[i];
-      if (r.gd && wt2[i] < -thr) { r.ext = true; r.tag = 'OVERSOLD_BUY'; } else if (r.rd && wt2[i] > thr) r.tag = 'OVERBOUGHT_SELL'; } });
+      if (r.gd && wt2[i] < -thr) { r.ext = true; r.tag = 'OVERSOLD_BUY'; } else if (r.rd && wt2[i] > thr) { r.tag = 'OVERBOUGHT_SELL'; } } });
   for (let k = 5; k < n - 5; k++) { const w = wt1[k]; if (w === null) continue; let ok = true; for (let q = k - 5; q <= k + 5; q++) { const z = wt1[q]; if (z === null || (q !== k && z < w) || (q < k && z === w)) { ok = false; break; } } if (ok) R[k].piv = w; }
   // RSI (Wilder) + StochRSI (SMA-smoothed %K)
   const rsi = new Array(n).fill(null); let au = 0, ad = 0;
-  for (let i = 1; i < n; i++) { const df = C[i] - C[i - 1], u = Math.max(df, 0), w = Math.max(-df, 0); if (i <= rl) { au += u / rl; ad += w / rl; } else { au = (au * (rl - 1) + u) / rl; ad = (ad * (rl - 1) + w) / rl; } if (i >= rl) rsi[i] = ad === 0 ? 100 : 100 - 100 / (1 + au / ad); }
-  const raw = rsi.map((v, i) => { if (v === null || i < rl + sl - 1) return null; let hi = -Infinity, lo = Infinity; for (let j = i - sl + 1; j <= i; j++) { if (rsi[j] === null) return null; hi = Math.max(hi, rsi[j]); lo = Math.min(lo, rsi[j]); } return hi === lo ? 0 : (v - lo) / (hi - lo) * 100; });
+  for (let i = 1; i < n; i++) { const df = C[i] - C[i - 1], u = Math.max(df, 0), w = Math.max(-df, 0); if (i <= rl) { au += u / rl; ad += w / rl; } else { au = (au * (rl - 1) + u) / rl; ad = (ad * (rl - 1) + w) / rl; } if (i >= rl) rsi[i] = ad === 0 ? (au === 0 ? 50 : 100) : 100 - 100 / (1 + au / ad); }
+  const raw = rsi.map((v, i) => { if (v === null || i < rl + sl - 1) return null; let hi = -Infinity, lo = Infinity; for (let j = i - sl + 1; j <= i; j++) { if (rsi[j] === null) return null; hi = Math.max(hi, rsi[j]); lo = Math.min(lo, rsi[j]); } return (hi - lo) < 1e-9 ? 0 : (v - lo) / (hi - lo) * 100; });
   const sk = mpSma(raw, ss); R.forEach((r, i) => { r.rsi = rsi[i]; r.srsi = sk[i]; });
   // MACD 12/26/9
   const e12 = mpEma(C, 12, true), e26 = mpEma(C, 26, true), mc = C.map((v, i) => e12[i] !== null && e26[i] !== null ? e12[i] - e26[i] : null), sg = mpEma(mc, 9, true);
@@ -15177,7 +15182,6 @@ function mpEngineCheck() {
     if (m) res = { wt: a / m, macd: cA ? b / cA : null }; } catch (e) {}
   MP.eng = res; MP.engAt = MP.at; return res;
 }
-
 
 // ═══ LDD RULE-BASED ACTION ENGINE (Signal Tag card) ═══
 // Evaluates 1M, 1W and 1D on the full-history indicators, independent of the timeframe on screen.
