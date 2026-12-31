@@ -17165,7 +17165,6 @@ if (!window.__pxDotSortBound) {
 
     tbody.innerHTML = tickers.map(t => {
       const row = byTicker.get(t) || {};
-      const name = String(row.name || nameByTicker.get(t) || '').trim();
       const d = String(row.d_state || 'NO_DATA').toUpperCase();
       const w = String(row.w_state || 'NO_DATA').toUpperCase();
       const m = String(row.m_state || 'NO_DATA').toUpperCase();
@@ -17185,26 +17184,13 @@ if (!window.__pxDotSortBound) {
         ? `<span class="td-dim" style="font-size:11px;white-space:nowrap">${escapeHtml(signalRule)}</span>`
         : `<span class="td-dim">—</span>`;
 
-      const alignLabel = String(row.alignment_score || '').trim();
-      const barsNum = (row.d_bars_since !== undefined && row.d_bars_since !== '') ? `${row.d_bars_since}d` : '';
-      const scoreSub = [alignLabel, barsNum].filter(Boolean).join(' · ');
-      const mobileSub = [name, `1D ${formatDotStateLabel(d)}${barsSince} · 1W ${formatDotStateLabel(w)}${wAge}`]
-        .filter(Boolean)
-        .join(' · ');
-
       return `<tr>
-        <td class="px-col-ticker td-gold" style="font-weight:700">
-          ${escapeHtml(t)}
-          <span class="px-m-sub" title="${escapeHtml(mobileSub)}">${escapeHtml(mobileSub)}</span>
-        </td>
-        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
-        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
-        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
-        <td class="px-col-signal">
-          <span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}
-          ${scoreSub ? `<span class="px-m-score">${escapeHtml(scoreSub)}</span>` : ''}
-        </td>
-        <td class="px-col-rule">${ruleCell}</td>
+        <td class="td-gold" style="font-weight:700;white-space:nowrap">${escapeHtml(t)}</td>
+        <td style="white-space:nowrap"><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}</td>
+        <td>${ruleCell}</td>
+        <td style="white-space:nowrap"><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
+        <td style="white-space:nowrap"><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
+        <td style="white-space:nowrap"><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
       </tr>`;
     }).join('');
   };
