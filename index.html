@@ -16583,8 +16583,36 @@ function ensurePxDotSortStyle() {
     .px-dot-view-btn:hover { border-color: rgba(245, 200, 76, 0.55); color: #f5c84c; }
     .px-dot-view-btn.is-active { color: #111318; background: #f5c84c; border-color: #f5c84c; }
     .px-dot-view-note { font-size: 11px; color: #f5c84c; margin-left: 6px; }
-    .px-dot-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .px-dot-table { min-width: 740px; width: 100%; }
+
+    /* Allow scroll containers inside CSS Grid / Flex panes to actually overflow */
+    .px-dot-details,
+    .px-dot-body,
+    .px-dot-pane,
+    #precision-page .card,
+    #precision-page .panel {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .px-dot-table-wrap {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      touch-action: pan-x pan-y;
+    }
+
+    .px-dot-table-wrap > table,
+    .px-dot-table {
+      width: max-content;
+      min-width: 740px;
+      max-width: none;
+      border-collapse: collapse;
+    }
 
     @media (max-width: 640px) {
       .px-dot-details,
@@ -16634,6 +16662,7 @@ function ensurePxDotSortStyle() {
     }
   `;
   document.head.appendChild(style);
+}
 }
 function ensurePxDotViewBar(tbody) {
     ensurePxDotSortStyle();
