@@ -17045,7 +17045,7 @@ function syncPxDotTableLayout(tbody) {
     const table = tbody ? tbody.closest('table') : null;
     if (!table) return;
     table.classList.add('px-dot-table');
-    table.style.width = 'max-content';
+    table.style.width = '100%';
     table.style.minWidth = '740px';
     table.style.maxWidth = 'none';
 
