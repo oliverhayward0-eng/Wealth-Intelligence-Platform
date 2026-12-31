@@ -15182,7 +15182,12 @@ function mpEngineCheck() {
 // ═══ LDD RULE-BASED ACTION ENGINE (Signal Tag card) ═══
 // Evaluates 1M, 1W and 1D on the full-history indicators, independent of the timeframe on screen.
 // Hard tags fire only on the last CLOSED bar of each timeframe; a condition on the still-open bar is shown as FORMING.
-const MP_RULE = { SRSI_TOP: 99.5, MAX_ALLOC: 2.5, AVG_DOWN: -20 };
+const MP_RULE = {
+  SRSI_TOP: 99.5,
+  MAX_ALLOC: 2.5,
+  AVG_DOWN: -20,
+  EXIT_MODE: 'D_1W_ONLY' // 'D_1W_ONLY' | 'C_TIERED' | 'A_LEGACY'
+};
 function mpBarClosed(tf, bar) {
   const today = opxKey(new Date()), ld = bar.ld || bar.d; let end;
   if (tf === '1D') end = ld;
@@ -15192,12 +15197,17 @@ function mpBarClosed(tf, bar) {
 }
 function mpRuleHits(tf, r) {
   const h = [];
-  if (tf === '1M' && r.gd) h.push({ side: 'BUY', id: 1, tf, why: 'green dot on 1M' });
-  if (tf === '1W' && r.gd && r.wt1 !== null && r.wt1 < 0) h.push({ side: 'BUY', id: 2, tf, why: 'green dot on 1W, WT1 ' + r.wt1.toFixed(0) + ' below 0 line' });
-  if (tf === '1D' && r.rd && r.wt2 !== null && r.wt2 > MP_OB) h.push({ side: 'SELL', id: 1, tf, why: 'red dot on 1D above +' + MP_OB + ' zone' });
-  if (tf === '1W' && r.rd) h.push({ side: 'SELL', id: 2, tf, why: '1W red dot' });
-  if (tf === '1W' && r.srsi !== null && r.srsi >= MP_RULE.SRSI_TOP) h.push({ side: 'SELL', id: 2, tf, why: '1W StochRSI at 100' });
+  if (tf === '1M' && r.gd) h.push({ side: 'BUY', tier: 'PRIMARY', id: 1, tf, why: 'green dot on 1M' });
+  if (tf === '1W' && r.gd && r.wt1 !== null && r.wt1 < 0) h.push({ side: 'BUY', tier: 'PRIMARY', id: 2, tf, why: 'green dot on 1W, WT1 ' + r.wt1.toFixed(0) + ' below 0 line' });
+  if (tf === '1D' && r.rd && r.wt2 !== null && r.wt2 > MP_OB) h.push({ side: 'SELL', tier: 'TRIM_1D', id: 1, tf, why: 'red dot on 1D above +' + MP_OB + ' zone' });
+  if (tf === '1W' && r.rd) h.push({ side: 'SELL', tier: 'PRIMARY', id: 2, tf, why: '1W red dot' });
+  if (tf === '1W' && r.srsi !== null && r.srsi >= MP_RULE.SRSI_TOP) h.push({ side: 'SELL', tier: 'WATCH_SRSI', id: 2, tf, why: '1W StochRSI at 100' });
   return h;
+}
+function mpIsPrimaryExit(x) {
+  if (x.side !== 'SELL') return false;
+  if (MP_RULE.EXIT_MODE === 'A_LEGACY') return true;
+  return x.tier === 'PRIMARY';
 }
 function mpActionEngine() {
   if (!MP.rows || !MP.rows.length) return null;
@@ -15222,7 +15232,13 @@ function mpSignalCard(last, tagCol, f1) {
   const wrap = (head, col, lines) => '<div class="stat-card"><div class="stat-label">Signal tag</div><div class="stat-value" style="font-size:16px;color:' + col + '">' + head + '</div><div class="stat-change neutral" style="display:block;line-height:1.55;font-size:10px">' + lines.join('<br>') + '</div></div>';
   if (!E) return wrap('—', 'var(--ghost)', ['App_Feed not loaded']);
   const nm = x => x.side + ' — Strategy #' + x.id + ' (' + x.tf + (/StochRSI/.test(x.why) ? ' StochRSI at 100' : x.tf === '1W' && x.side === 'SELL' ? ' red dot' : '') + ')';
-  const buys = E.closed.filter(x => x.side === 'BUY'), sells = E.closed.filter(x => x.side === 'SELL'), L = [];
+  const advNm = x => x.tier === 'TRIM_1D'
+    ? (MP_RULE.EXIT_MODE === 'C_TIERED' ? 'TRIM 50% (1D wt2>' + MP_OB + ')' : 'TRIM advisory (1D wt2>' + MP_OB + ')')
+    : 'WATCH momentum pin (1W StochRSI~100)';
+  const buys = E.closed.filter(x => x.side === 'BUY');
+  const sells = E.closed.filter(x => mpIsPrimaryExit(x));
+  const advisories = E.closed.filter(x => x.side === 'SELL' && !mpIsPrimaryExit(x));
+  const L = [];
   let head, col;
   if (buys.length && sells.length) { head = 'BUY + SELL (CONFLICT)'; col = 'var(--gold)'; }
   else if (sells.length) { head = 'SELL'; col = 'var(--red)'; }
@@ -15230,11 +15246,18 @@ function mpSignalCard(last, tagCol, f1) {
   else if (E.avgDown) { head = 'AVERAGE DOWN'; col = '#8BC34A'; }
   else if (E.forming.length) { head = 'HOLD / WAIT'; col = 'var(--gold)'; }
   else { head = 'HOLD / WAIT'; col = 'var(--ghost)'; }
-  E.closed.forEach(x => L.push('<span style="color:' + (x.side === 'BUY' ? 'var(--green)' : 'var(--red)') + '">● ' + nm(x) + '</span> · closed ' + x.date));
+  buys.forEach(x => L.push('<span style="color:var(--green)">● ' + nm(x) + '</span> · closed ' + x.date));
+  sells.forEach(x => L.push('<span style="color:var(--red)">● ' + nm(x) + '</span> · closed ' + x.date));
+  advisories.forEach(x => L.push('<span style="color:var(--gold)">◆ ' + advNm(x) + '</span> · closed ' + x.date));
   if (E.avgDown && head !== 'AVERAGE DOWN') L.push('<span style="color:#8BC34A">● AVERAGE DOWN</span> · position ' + E.pos.gain.toFixed(0) + '% vs buy-in');
   else if (E.avgDown) L.push('Position ' + E.pos.gain.toFixed(1) + '% vs buy-in (≤ −20%): average-down rule active');
-  E.forming.forEach(x => L.push('<span style="color:var(--gold)">◐ ' + x.side + ' FORMING (pending close)</span> · Strategy #' + x.id + ' (' + x.tf + '): ' + x.why));
-  if (!E.closed.length && !E.avgDown) L.push(E.forming.length ? 'No confirmed signal on closed bars.' : 'No rule active on closed bars (1M, 1W, 1D).');
+  E.forming.forEach(x => {
+    const label = (x.side === 'SELL' && !mpIsPrimaryExit(x))
+      ? advNm(x) + ' FORMING (pending close)'
+      : x.side + ' FORMING (pending close)';
+    L.push('<span style="color:var(--gold)">◐ ' + label + '</span> · Strategy #' + x.id + ' (' + x.tf + '): ' + x.why);
+  });
+  if (!buys.length && !sells.length && !advisories.length && !E.avgDown) L.push(E.forming.length ? 'No confirmed signal on closed bars.' : 'No rule active on closed bars (1M, 1W, 1D).');
   if (E.pos && !E.avgDown) L.push('Open position ' + (E.pos.gain >= 0 ? '+' : '') + E.pos.gain.toFixed(1) + '% vs buy-in');
   if (E.maxEur !== null) L.push('Max ' + MP_RULE.MAX_ALLOC + '% per trade ≈ €' + Math.round(E.maxEur).toLocaleString('en-US') + (E.pos && E.pos.alloc !== null ? ' · held ' + E.pos.alloc.toFixed(1) + '%' + (E.pos.alloc > MP_RULE.MAX_ALLOC ? ' (over cap)' : '') : ''));
   else L.push('Max ' + MP_RULE.MAX_ALLOC + '% of portfolio per trade');
@@ -15278,7 +15301,7 @@ function mpRender() {
   if (TF === '1D') { const eg = mpEngineCheck(); if (eg) { if (eg.wt > 3) chk.push('browser engine used for 1W / 1M differs from the sheet on daily WT2 by ' + eg.wt.toFixed(1) + ' pts on average, so weekly and monthly WaveTrend may not match your sheet\'s settings exactly'); else okk.push('1W / 1M engine matches sheet (WT2 avg diff ' + eg.wt.toFixed(2) + (eg.macd !== null ? ', MACD hist ' + eg.macd.toFixed(3) : '') + ')'); } }
   else okk.push(TF + ' bars resampled from daily · ' + nB + ' bars, indicators computed on the full history');
   if (TF === '1D') { const L = +c.rsi || 14, cl = base.map(r => r.c), ref = new Array(cl.length).fill(null); let au = 0, ad = 0;
-    for (let i = 1; i < cl.length; i++) { const d = cl[i] - cl[i - 1], u = Math.max(d, 0), w = Math.max(-d, 0); if (i <= L) { au += u / L; ad += w / L; } else { au = (au * (L - 1) + u) / L; ad = (ad * (L - 1) + w) / L; } if (i >= L) ref[i] = ad === 0 ? 100 : 100 - 100 / (1 + au / ad); }
+    for (let i = 1; i < cl.length; i++) { const d = cl[i] - cl[i - 1], u = Math.max(d, 0), w = Math.max(-d, 0); if (i <= L) { au += u / L; ad += w / L; } else { au = (au * (L - 1) + u) / L; ad = (ad * (L - 1) + w) / L; } if (i >= L) ref[i] = ad === 0 ? (au === 0 ? 50 : 100) : 100 - 100 / (1 + au / ad); }
     let sd = 0, cnt = 0, mx = 0; for (let i = Math.max(0, cl.length - 120); i < cl.length; i++) if (i > 3 * L && base[i].rsi !== null && ref[i] !== null) { const e = Math.abs(base[i].rsi - ref[i]); sd += e; cnt++; mx = Math.max(mx, e); }
     if (cnt) { if (sd / cnt > 1) chk.push('RSI column differs from standard Wilder RSI by ' + (sd / cnt).toFixed(1) + ' pts on average (max ' + mx.toFixed(0) + '). Apply the App_Feed formula fix.'); else okk.push('RSI matches Wilder (avg diff ' + (sd / cnt).toFixed(2) + ')'); } }
   const fibShort = fibOn && (off + 1) < MP_FIB_N;
@@ -15310,7 +15333,6 @@ function mpRender() {
     }
   }
   const divClip = divs.map(d => { if (d[0] >= 0) return d; const f = (0 - d[0]) / (d[2] - d[0]); return [0, d[1] + (d[3] - d[1]) * f, d[2], d[3]]; });
-
   // ── readout cards ──
   const lastOf = f => { for (let i = n - 1; i >= 0; i--) if (f(V[i])) return V[i].d; return '—'; };
   const f1 = (x, d) => x === null || x === undefined ? '—' : x.toFixed(d === undefined ? 1 : d);
