@@ -16776,7 +16776,7 @@ function ensurePxDotSortHeaders(tbody) {
     const table = tbody ? tbody.closest('table') : null;
     if (table) table.classList.add('px-dot-table');
 
-    const pane = tbody && tbody.closest('.px-dot-pane, .card, section, div');
+    const pane = tbody && tbody.closest('.px-dot-details, .px-dot-pane, .card, section, div');
     if (pane) {
       pane.style.maxWidth = '100%';
       pane.style.overflowX = 'clip';
@@ -16786,10 +16786,10 @@ function ensurePxDotSortHeaders(tbody) {
     if (!headerRow) return;
 
     const defs = [
-      { idx: 1, key: 'd_state', label: 'Day dot status' },
-      { idx: 2, key: 'w_state', label: 'Week dot status' },
-      { idx: 3, key: 'm_state', label: 'Month dot status' },
-      { idx: 4, key: 'signal_action', label: 'Signal Tag' }
+      { idx: 1, key: 'signal_action', label: 'Signal Tag' },
+      { idx: 3, key: 'd_state', label: 'Day dot status' },
+      { idx: 4, key: 'w_state', label: 'Week dot status' },
+      { idx: 5, key: 'm_state', label: 'Month dot status' }
     ];
 
     defs.forEach(({ idx, key, label }) => {
