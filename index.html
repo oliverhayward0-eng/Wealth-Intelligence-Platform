@@ -16594,7 +16594,7 @@ function ensurePxDotSortStyle() {
       max-width: 100%;
     }
 
-    .px-dot-table-wrap {
+.px-dot-table-wrap {
       display: block;
       width: 100%;
       max-width: 100%;
@@ -16608,10 +16608,25 @@ function ensurePxDotSortStyle() {
 
     .px-dot-table-wrap > table,
     .px-dot-table {
-      width: max-content;
+      width: 100%;
       min-width: 740px;
-      max-width: none;
       border-collapse: collapse;
+    }
+
+    .px-dot-table th,
+    .px-dot-table td {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .px-dot-table th:first-child,
+    .px-dot-table td:first-child {
+      padding-left: 4px;
+    }
+
+    .px-dot-table th:last-child,
+    .px-dot-table td:last-child {
+      padding-right: 4px;
     }
 
     @media (max-width: 640px) {
