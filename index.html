@@ -16696,7 +16696,7 @@ function ensurePxDotViewBar(tbody) {
     const pane = tbody.closest('.px-dot-pane, .card, section, div');
     if (pane) {
       pane.style.maxWidth = '100%';
-      pane.style.overflowX = 'visible';
+      pane.style.overflowX = 'clip';
     }
 
     let bar = document.getElementById('px-dot-view-bar');
@@ -16831,7 +16831,7 @@ function ensurePxDotSortHeaders(tbody) {
     const pane = tbody && tbody.closest('.px-dot-pane, .card, section, div');
     if (pane) {
       pane.style.maxWidth = '100%';
-      pane.style.overflowX = 'visible';
+      pane.style.overflowX = 'clip';
     }
 
     const headerRow = table ? table.querySelector('thead tr') : null;
