@@ -16584,7 +16584,7 @@ function ensurePxDotSortStyle() {
     .px-dot-view-btn.is-active { color: #111318; background: #f5c84c; border-color: #f5c84c; }
     .px-dot-view-note { font-size: 11px; color: #f5c84c; margin-left: 6px; }
 
-    /* Allow scroll containers inside CSS Grid / Flex panes to actually overflow */
+  /* Allow scroll containers inside CSS Grid / Flex panes to actually overflow */
     .px-dot-details,
     .px-dot-body,
     .px-dot-pane,
@@ -16594,22 +16594,24 @@ function ensurePxDotSortStyle() {
       max-width: 100%;
     }
 
-.px-dot-table-wrap {
+    .px-dot-table-wrap {
       display: block;
       width: 100%;
       max-width: 100%;
       min-width: 0;
-      overflow-x: auto;
+      overflow-x: auto !important;
       overflow-y: hidden;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-x: contain;
       touch-action: pan-x pan-y;
     }
 
-    .px-dot-table-wrap > table,
-    .px-dot-table {
-      width: 100%;
+    .px-dot-table-wrap > table.px-dot-table,
+    table.px-dot-table {
+      width: 100% !important;
       min-width: 740px;
+      max-width: none !important;
+      table-layout: auto;
       border-collapse: collapse;
     }
 
