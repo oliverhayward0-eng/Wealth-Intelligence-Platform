@@ -17027,10 +17027,13 @@ if (!window.__pxDotSortBound) {
     return 0;
   }
 
- function syncPxDotTableLayout(tbody) {
+function syncPxDotTableLayout(tbody) {
     const table = tbody ? tbody.closest('table') : null;
     if (!table) return;
     table.classList.add('px-dot-table');
+    table.style.width = 'max-content';
+    table.style.minWidth = '740px';
+    table.style.maxWidth = 'none';
 
     const wrap = table.parentElement;
     if (wrap) {
@@ -17038,6 +17041,7 @@ if (!window.__pxDotSortBound) {
       wrap.style.display = 'block';
       wrap.style.width = '100%';
       wrap.style.maxWidth = '100%';
+      wrap.style.minWidth = '0';
       wrap.style.overflowX = 'auto';
       wrap.style.webkitOverflowScrolling = 'touch';
     }
