@@ -16586,33 +16586,107 @@ function ensurePxDotSortStyle() {
     .px-m-sub, .px-m-score { display: none; }
 
     @media (max-width: 640px) {
+      html, body {
+        max-width: 100% !important;
+        overflow-x: clip !important;
+      }
       .px-dot-pane, .px-dot-header, .px-dot-toolbar, #px-dot-meta, .px-dot-scope-toggle {
-        max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+        overflow-x: clip !important;
       }
       #px-dot-meta { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px !important; }
       .px-dot-freshness { margin-left: 0; border-radius: 6px; white-space: nowrap; }
       .px-dot-scope-toggle { flex: 1 1 100% !important; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 8px !important; width: 100% !important; }
       #px-dot-scope-watchlist, #px-dot-scope-assets { width: 100% !important; min-width: 0 !important; white-space: nowrap !important; text-align: center !important; }
-      #px-dot-view-bar { display: flex !important; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+      #px-dot-view-bar { display: flex !important; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; max-width: 100%; }
       .px-dot-view-btn { flex: 0 0 auto; white-space: nowrap; }
-      .px-dot-table, #px-dot-tbody { width: 100%; min-width: 0 !important; table-layout: fixed; }
-      .px-dot-table thead th:nth-child(2), .px-dot-table thead th:nth-child(3), .px-dot-table thead th:nth-child(4), .px-dot-table thead th:nth-child(6),
-      #px-dot-tbody td.px-col-tf, #px-dot-tbody td.px-col-rule { display: none; }
-      .px-dot-table thead th:nth-child(1) { width: 46%; text-align: left; }
-      .px-dot-table thead th:nth-child(5) { width: 54%; text-align: center; }
-      .px-dot-table thead th:nth-child(1) .px-sort-btn, .px-dot-table thead th:nth-child(5) .px-sort-btn { font-size: 0; gap: 0; }
-      .px-dot-table thead th:nth-child(1)::before { content: 'ASSET / D·W'; font-size: 10px; letter-spacing: 0.06em; color: #94a3b8; }
-      .px-dot-table thead th:nth-child(5) .px-sort-btn::before { content: 'SIGNAL'; font-size: 10px; letter-spacing: 0.06em; margin-right: 6px; }
-      #px-dot-tbody td { padding: 11px 6px; vertical-align: middle; }
+
+      .px-dot-table {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        table-layout: fixed !important;
+      }
+      .px-dot-table thead th:nth-child(2),
+      .px-dot-table thead th:nth-child(3),
+      .px-dot-table thead th:nth-child(4),
+      .px-dot-table thead th:nth-child(6),
+      #px-dot-tbody td.px-col-tf,
+      #px-dot-tbody td.px-col-rule {
+        display: none !important;
+      }
+      .px-dot-table thead th:nth-child(1) {
+        width: 54% !important;
+        text-align: left !important;
+        overflow: hidden !important;
+        white-space: nowrap !important;
+      }
+      .px-dot-table thead th:nth-child(5) {
+        width: 46% !important;
+        text-align: center !important;
+        overflow: hidden !important;
+      }
+      /* Hide the raw header label cleanly without colliding with ::before */
+      .px-dot-table thead th:nth-child(1) > * { display: none !important; }
+      .px-dot-table thead th:nth-child(1)::before {
+        content: 'ASSET / D·W';
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+      }
+      .px-dot-table thead th:nth-child(5) .px-sort-btn {
+        font-size: 0 !important;
+        gap: 0 !important;
+      }
+      .px-dot-table thead th:nth-child(5) .px-sort-btn::before {
+        content: 'SIGNAL';
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: inherit;
+        margin-right: 6px;
+      }
+      .px-dot-table thead th:nth-child(5) .px-sort-ico {
+        font-size: 10px !important;
+      }
+
+      #px-dot-tbody td {
+        padding: 11px 6px;
+        vertical-align: middle;
+        overflow: hidden;
+      }
       #px-dot-tbody td.px-col-ticker { text-align: left; }
-      .px-m-sub { display: block; margin-top: 3px; font-size: 10px; line-height: 1.3; color: #94a3b8; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .px-m-score { display: block; margin-top: 3px; font-size: 10px; line-height: 1.25; color: #94a3b8; }
-      .px-forming-badge { display: block; width: fit-content; margin: 4px auto 0; }
+      .px-m-sub {
+        display: block;
+        margin-top: 3px;
+        font-size: 10px;
+        line-height: 1.3;
+        color: #94a3b8;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .px-m-score {
+        display: block;
+        margin-top: 3px;
+        font-size: 10px;
+        line-height: 1.25;
+        color: #94a3b8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .px-forming-badge {
+        display: block;
+        width: fit-content;
+        margin: 4px auto 0;
+      }
     }
   `;
   document.head.appendChild(style);
 }
-
 function ensurePxDotViewBar(tbody) {
     ensurePxDotSortStyle();
     const table = tbody ? tbody.closest('table') : null;
