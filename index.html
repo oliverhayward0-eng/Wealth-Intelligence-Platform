@@ -16791,7 +16791,7 @@ function ensurePxDotSortHeaders(tbody) {
     });
   }
 
-  if (!window.__pxDotSortBound) {
+if (!window.__pxDotSortBound) {
     window.__pxDotSortBound = true;
     document.addEventListener('click', (e) => {
       const viewBtn = e.target.closest('.px-dot-view-btn[data-px-view]');
@@ -17046,12 +17046,16 @@ function ensurePxDotSortHeaders(tbody) {
       : wlList;
 
     const tickerSet = new Set();
+    const nameByTicker = new Map();
     sourceRows.forEach(r => {
       const raw = (typeof r === 'string')
         ? r
         : (r?._ticker || r?.ticker || r?.symbol || r?._raw?.ticker || r?._raw?.symbol || '');
       const t = String(raw || '').trim().toUpperCase();
-      if (t) tickerSet.add(t);
+      if (!t) return;
+      tickerSet.add(t);
+      const nm = (typeof r === 'object' && r) ? String(r.name || r._raw?.name || '').trim() : '';
+      if (nm && !nameByTicker.has(t)) nameByTicker.set(t, nm);
     });
 
     let tickers = Array.from(tickerSet);
@@ -17139,6 +17143,7 @@ function ensurePxDotSortHeaders(tbody) {
 
     tbody.innerHTML = tickers.map(t => {
       const row = byTicker.get(t) || {};
+      const name = String(row.name || nameByTicker.get(t) || '').trim();
       const d = String(row.d_state || 'NO_DATA').toUpperCase();
       const w = String(row.w_state || 'NO_DATA').toUpperCase();
       const m = String(row.m_state || 'NO_DATA').toUpperCase();
@@ -17158,13 +17163,26 @@ function ensurePxDotSortHeaders(tbody) {
         ? `<span class="td-dim" style="font-size:11px;white-space:nowrap">${escapeHtml(signalRule)}</span>`
         : `<span class="td-dim">—</span>`;
 
+      const alignLabel = String(row.alignment_score || '').trim();
+      const barsNum = (row.d_bars_since !== undefined && row.d_bars_since !== '') ? `${row.d_bars_since}d` : '';
+      const scoreSub = [alignLabel, barsNum].filter(Boolean).join(' · ');
+      const mobileSub = [name, `1D ${formatDotStateLabel(d)}${barsSince} · 1W ${formatDotStateLabel(w)}${wAge}`]
+        .filter(Boolean)
+        .join(' · ');
+
       return `<tr>
-        <td class="td-gold" style="font-weight:700">${escapeHtml(t)}</td>
-        <td><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
-        <td><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
-        <td><span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}</td>
-        <td>${ruleCell}</td>
+        <td class="px-col-ticker td-gold" style="font-weight:700">
+          ${escapeHtml(t)}
+          <span class="px-m-sub" title="${escapeHtml(mobileSub)}">${escapeHtml(mobileSub)}</span>
+        </td>
+        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(d)}">${escapeHtml(formatDotStateLabel(d))}${escapeHtml(barsSince)}</span></td>
+        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(w)}">${escapeHtml(formatDotStateLabel(w))}${escapeHtml(wAge)}</span></td>
+        <td class="px-col-tf"><span class="px-dot-pill ${dotStateClass(m)}">${escapeHtml(formatDotStateLabel(m))}${escapeHtml(mAge)}</span></td>
+        <td class="px-col-signal">
+          <span class="signal ${escapeHtml(tag.cls)}" title="${escapeHtml(signalRule)}">${escapeHtml(formatDotStateLabel(tag.label))}</span>${formingBadge}
+          ${scoreSub ? `<span class="px-m-score">${escapeHtml(scoreSub)}</span>` : ''}
+        </td>
+        <td class="px-col-rule">${ruleCell}</td>
       </tr>`;
     }).join('');
   };
