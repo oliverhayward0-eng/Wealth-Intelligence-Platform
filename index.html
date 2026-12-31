@@ -4001,11 +4001,11 @@ abbr.g{text-decoration:underline dotted var(--gold);cursor:help}.me-gl{display:g
 <!-- ── COLLAPSIBLE DOT_SIGNALS PANE (Watchlist vs Assets) ── -->
       <details class="px-dot-details" id="px-dot-pane">
         <summary>
-          <div>
+          <div class="px-dot-summary-title">
             <div class="panel-title">Overnight WaveTrend Dot Scanner</div>
             <div style="font-size:10px;color:var(--ghost);margin-top:3px" id="px-dot-meta">A → Z · Reads Dot_Signals tab · Click to expand</div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px">
+          <div class="px-dot-summary-controls" style="display:flex;align-items:center;gap:10px">
             <div class="px-dot-scope" onclick="event.preventDefault();event.stopPropagation();">
               <button type="button" class="pg-horizon-btn pg-horizon-active" id="px-dot-scope-watchlist" onclick="pxDotSetScope('watchlist')">Watchlist</button>
               <button type="button" class="pg-horizon-btn" id="px-dot-scope-assets" onclick="pxDotSetScope('assets')">Assets</button>
@@ -4014,8 +4014,8 @@ abbr.g{text-decoration:underline dotted var(--gold);cursor:help}.me-gl{display:g
           </div>
         </summary>
         <div class="px-dot-body">
-          <div style="overflow-x:auto">
-            <table class="data-table" style="min-width:680px">
+          <div class="px-dot-table-wrap" style="overflow-x:auto">
+            <table class="data-table px-dot-table">
               <thead>
                 <tr>
                   <th>Ticker</th>
@@ -4024,7 +4024,7 @@ abbr.g{text-decoration:underline dotted var(--gold);cursor:help}.me-gl{display:g
                   <th>Month dot status</th>
                   <th>Signal Tag</th>
                   <th>Signal Rule</th>
-          </tr>
+                </tr>
               </thead>
               <tbody id="px-dot-tbody">
                 <tr><td colspan="6" class="td-dim" style="text-align:center;padding:20px">Expand or load data to view Dot_Signals…</td></tr>
@@ -16585,21 +16585,67 @@ function ensurePxDotSortStyle() {
     .px-dot-view-note { font-size: 11px; color: #f5c84c; margin-left: 6px; }
     .px-m-sub, .px-m-score { display: none; }
 
+    @media (min-width: 641px) {
+      .px-dot-table { min-width: 680px; }
+    }
+
     @media (max-width: 640px) {
       html, body {
         max-width: 100% !important;
         overflow-x: clip !important;
       }
-      .px-dot-pane, .px-dot-header, .px-dot-toolbar, #px-dot-meta, .px-dot-scope-toggle {
+      .px-dot-details,
+      .px-dot-details summary,
+      .px-dot-summary-title,
+      .px-dot-summary-controls,
+      .px-dot-pane,
+      .px-dot-header,
+      .px-dot-toolbar,
+      #px-dot-meta,
+      .px-dot-scope,
+      .px-dot-scope-toggle,
+      .px-dot-body,
+      .px-dot-table-wrap {
         max-width: 100% !important;
         min-width: 0 !important;
         box-sizing: border-box !important;
         overflow-x: clip !important;
       }
+      .px-dot-details summary {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        gap: 10px !important;
+      }
+      .px-dot-summary-title {
+        flex: 1 1 100% !important;
+      }
+      .px-dot-summary-controls {
+        flex: 1 1 100% !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) auto !important;
+        align-items: center !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
       #px-dot-meta { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 8px !important; }
       .px-dot-freshness { margin-left: 0; border-radius: 6px; white-space: nowrap; }
-      .px-dot-scope-toggle { flex: 1 1 100% !important; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; gap: 8px !important; width: 100% !important; }
-      #px-dot-scope-watchlist, #px-dot-scope-assets { width: 100% !important; min-width: 0 !important; white-space: nowrap !important; text-align: center !important; }
+      .px-dot-scope,
+      .px-dot-scope-toggle {
+        flex: 1 1 100% !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+        gap: 8px !important;
+        width: 100% !important;
+      }
+      #px-dot-scope-watchlist, #px-dot-scope-assets {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+        white-space: nowrap !important;
+        text-align: center !important;
+      }
       #px-dot-view-bar { display: flex !important; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; -webkit-overflow-scrolling: touch; max-width: 100%; }
       .px-dot-view-btn { flex: 0 0 auto; white-space: nowrap; }
 
