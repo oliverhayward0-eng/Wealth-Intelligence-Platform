@@ -16627,7 +16627,7 @@ function ensurePxDotSortStyle() {
     .px-dot-freshness { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); color: #a9b1c1; background: rgba(255,255,255,0.04); margin-left: 8px; }
     .px-dot-freshness.stale { color: #f5c84c; border-color: rgba(245,200,76,0.45); background: rgba(245,200,76,0.12); }
     .px-forming-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; border-radius: 4px; color: #111318; background: #f5c84c; vertical-align: middle; cursor: help; }
-    .px-dot-view-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px 0; }
+   .px-dot-view-bar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px 0; }
     .px-dot-view-btn { all: unset; box-sizing: border-box; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #cbd5e1; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.14); cursor: pointer; user-select: none; }
     .px-dot-view-btn:hover { border-color: rgba(245, 200, 76, 0.55); color: #f5c84c; }
     .px-dot-view-btn.is-active { color: #111318; background: #f5c84c; border-color: #f5c84c; }
@@ -16705,7 +16705,7 @@ function ensurePxDotSortStyle() {
       padding-right: 4px;
     }
 
-    /* Keep All / Top 10 Buys / Forming Buys anchored while the table scrolls */
+    /* Keep All / Top 10 Buys / Forming Buys / Top 10 Sells anchored while the table scrolls */
     .px-dot-view-bar,
     .px-dot-filter-bar,
     .px-dot-filters {
@@ -16832,6 +16832,14 @@ bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
   btn.classList.toggle('is-active', btn.getAttribute('data-px-view') === pxDotViewMode);
 });
 
+const noteEl = document.getElementById('px-dot-view-note');
+if (noteEl) {
+  noteEl.textContent = (pxDotViewMode === 'TOP_10_SELLS')
+    ? 'Exhaustion screen — verify liquidity, earnings & IV for puts'
+    : '';
+}
+}
+
   function hasScanError(row) {
     return ['d_state', 'w_state', 'm_state'].some(
       k => String(row?.[k] || '').trim().toUpperCase() === 'ERROR'
@@ -16869,6 +16877,30 @@ bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
     return mGreen && wGreen && wt1BelowZero && dNotExtremeRed;
   }
 
+  function scoreWatchlistSellCandidate(row) {
+    const wState = String(row?.w_state || '').trim().toUpperCase();
+    const dState = String(row?.d_state || '').trim().toUpperCase();
+    const mState = String(row?.m_state || '').trim().toUpperCase();
+    const stoch100 = String(row?.w_stoch_rsi_100 || '').trim().toUpperCase() === 'TRUE';
+    const isClosed = String(row?.signal_bar_mode || '').trim().toUpperCase() === 'CLOSED';
+
+    const has1WRed = wState === 'RED' || wState === 'EXTREME_RED';
+    const has1DExtremeRed = dState === 'EXTREME_RED';
+    const has1MGreen = mState === 'GREEN' || mState === 'EXTREME_GREEN';
+
+    // Require a closed 1W red dot, or 1W StochRSI pin + 1D extreme red
+    if (!((isClosed && has1WRed) || (stoch100 && has1DExtremeRed))) return -1;
+
+    let score = 0;
+    if (isClosed && has1WRed) score += 50;
+    if (wState === 'EXTREME_RED') score += 15;
+    if (stoch100) score += 25;
+    if (has1DExtremeRed) score += 15;
+    if (has1MGreen) score -= 30; // avoid shorting fresh monthly breakouts
+
+    return score;
+  }
+
   function selectWatchlistTop10(tickers, byTicker, mode) {
     const rows = tickers
       .map(t => ({ ticker: t, row: byTicker.get(t) }))
@@ -16889,10 +16921,19 @@ bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
           return action !== 'CONFLICT · WAIT' && action !== 'SELL' && !stoch100;
         }
 
+        if (mode === 'TOP_10_SELLS') {
+          return scoreWatchlistSellCandidate(row) >= 50;
+        }
+
         return false;
       });
 
     rows.sort((a, b) => {
+      if (mode === 'TOP_10_SELLS') {
+        const sellDiff = scoreWatchlistSellCandidate(b.row) - scoreWatchlistSellCandidate(a.row);
+        if (sellDiff !== 0) return sellDiff;
+      }
+
       const scoreA = Number.isFinite(Number(a.row?.alignment_score)) ? Number(a.row.alignment_score) : -Infinity;
       const scoreB = Number.isFinite(Number(b.row?.alignment_score)) ? Number(b.row.alignment_score) : -Infinity;
       if (scoreB !== scoreA) return scoreB - scoreA;
