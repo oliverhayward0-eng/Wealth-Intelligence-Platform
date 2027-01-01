@@ -16812,25 +16812,25 @@ function ensurePxDotViewBar(tbody) {
       pane.style.overflowX = 'clip';
     }
 
-    let bar = document.getElementById('px-dot-view-bar');
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.id = 'px-dot-view-bar';
-      bar.className = 'px-dot-view-bar';
-      bar.innerHTML = `
-        <button type="button" class="px-dot-view-btn" data-px-view="ALL">All</button>
-        <button type="button" class="px-dot-view-btn" data-px-view="TOP_10_BUYS">Top 10 Buys</button>
-        <button type="button" class="px-dot-view-btn" data-px-view="FORMING_BUYS">Forming Buys</button>
-        <span id="px-dot-view-note" class="px-dot-view-note"></span>
-      `;
-      table.parentNode.insertBefore(bar, table);
-    }
+   let bar = document.getElementById('px-dot-view-bar');
+if (!bar) {
+  bar = document.createElement('div');
+  bar.id = 'px-dot-view-bar';
+  bar.className = 'px-dot-view-bar';
+  bar.innerHTML = `
+    <button type="button" class="px-dot-view-btn" data-px-view="ALL">All</button>
+    <button type="button" class="px-dot-view-btn" data-px-view="TOP_10_BUYS">Top 10 Buys</button>
+    <button type="button" class="px-dot-view-btn" data-px-view="FORMING_BUYS">Forming Buys</button>
+    <button type="button" class="px-dot-view-btn" data-px-view="TOP_10_SELLS">Top 10 Sells</button>
+    <span id="px-dot-view-note" class="px-dot-view-note"></span>
+  `;
+  table.parentNode.insertBefore(bar, table);
+}
 
-    bar.style.display = (pxDotScope === 'watchlist') ? 'inline-flex' : 'none';
-    bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
-      btn.classList.toggle('is-active', btn.getAttribute('data-px-view') === pxDotViewMode);
-    });
-  }
+bar.style.display = (pxDotScope === 'watchlist') ? 'inline-flex' : 'none';
+bar.querySelectorAll('.px-dot-view-btn').forEach(btn => {
+  btn.classList.toggle('is-active', btn.getAttribute('data-px-view') === pxDotViewMode);
+});
 
   function hasScanError(row) {
     return ['d_state', 'w_state', 'm_state'].some(
