@@ -17293,7 +17293,7 @@ function syncPxDotTableLayout(tbody) {
     return { label: rawAction, cls: 'signal-neutral' };
   }
 
-  window.renderPxDotPane = async function() {
+window.renderPxDotPane = async function() {
     const tbody = document.getElementById('px-dot-tbody');
     const meta = document.getElementById('px-dot-meta');
     if (!tbody) return;
@@ -17337,19 +17337,28 @@ function syncPxDotTableLayout(tbody) {
     let tickers = Array.from(tickerSet);
     let viewCount = tickers.length;
 
-    if (pxDotScope === 'watchlist' && (pxDotViewMode === 'TOP_10_BUYS' || pxDotViewMode === 'FORMING_BUYS')) {
+    if (
+      pxDotScope === 'watchlist' &&
+      (pxDotViewMode === 'TOP_10_BUYS' || pxDotViewMode === 'FORMING_BUYS' || pxDotViewMode === 'TOP_10_SELLS')
+    ) {
       const fullMatches = tickers.filter(t => {
         const row = byTicker.get(t);
         if (!row || hasScanError(row)) return false;
-        const formingKind = getFormingKind(row);
+
         if (pxDotViewMode === 'TOP_10_BUYS') {
           const isClosed = String(row.signal_bar_mode || '').trim().toUpperCase() === 'CLOSED';
           const isBuy = String(row.signal_action || '').trim().toUpperCase() === 'BUY';
           return isClosed && isBuy && isChartBuyParity(row);
         }
-        const action = String(row.signal_action || '').trim().toUpperCase();
-        const stoch100 = String(row.w_stoch_rsi_100 || '').trim().toUpperCase() === 'TRUE';
-        return formingKind === 'BUY_PENDING' && action !== 'CONFLICT · WAIT' && action !== 'SELL' && !stoch100;
+
+        if (pxDotViewMode === 'FORMING_BUYS') {
+          const formingKind = getFormingKind(row);
+          const action = String(row.signal_action || '').trim().toUpperCase();
+          const stoch100 = String(row.w_stoch_rsi_100 || '').trim().toUpperCase() === 'TRUE';
+          return formingKind === 'BUY_PENDING' && action !== 'CONFLICT · WAIT' && action !== 'SELL' && !stoch100;
+        }
+
+        return typeof scoreWatchlistSellCandidate === 'function' && scoreWatchlistSellCandidate(row) >= 50;
       });
       viewCount = fullMatches.length;
       tickers = selectWatchlistTop10(tickers, byTicker, pxDotViewMode);
@@ -17392,14 +17401,20 @@ function syncPxDotTableLayout(tbody) {
       } else if (pxDotScope === 'watchlist' && pxDotViewMode === 'FORMING_BUYS') {
         const staleWarn = isDotScanStale_(dotRows) ? ' · ⚠ Scan is STALE (forming bar may be outdated)' : '';
         noteEl.textContent = `Showing ${tickers.length} of ${viewCount} forming BUY candidates${staleWarn}`;
+      } else if (pxDotScope === 'watchlist' && pxDotViewMode === 'TOP_10_SELLS') {
+        noteEl.textContent = `Showing ${tickers.length} of ${viewCount} sell exhaustion candidates · verify liquidity, earnings & IV for puts`;
       } else {
         noteEl.textContent = '';
       }
     }
 
     if (meta) {
+      const modeLabel =
+        pxDotViewMode === 'TOP_10_BUYS' ? 'Top 10 Buys (closed)' :
+        pxDotViewMode === 'FORMING_BUYS' ? 'Forming Buys (top 10 early)' :
+        'Top 10 Sells (exhaustion)';
       const sortLabel = (pxDotScope === 'watchlist' && pxDotViewMode !== 'ALL')
-        ? ` · ${pxDotViewMode === 'TOP_10_BUYS' ? 'Top 10 Buys (closed)' : 'Forming Buys (top 10 early)'}`
+        ? ` · ${modeLabel}`
         : (pxDotSort.key
           ? ` · sorted by ${pxDotSort.key} (${pxDotSort.dir === 'asc' ? '↑' : '↓'})`
           : ' (A → Z)');
@@ -17410,8 +17425,12 @@ function syncPxDotTableLayout(tbody) {
     }
 
     if (!tickers.length) {
+      const emptyLabel =
+        pxDotViewMode === 'TOP_10_BUYS' ? 'Top 10 Buys' :
+        pxDotViewMode === 'FORMING_BUYS' ? 'Forming Buys' :
+        'Top 10 Sells';
       const emptyMsg = (pxDotScope === 'watchlist' && pxDotViewMode !== 'ALL')
-        ? `No matching tickers for ${pxDotViewMode === 'TOP_10_BUYS' ? 'Top 10 Buys' : 'Forming Buys'}.`
+        ? `No matching tickers for ${emptyLabel}.`
         : `No tickers found in ${escapeHtml(pxDotScope)}.`;
       tbody.innerHTML = `<tr><td colspan="6" class="td-dim" style="text-align:center;padding:20px">${escapeHtml(emptyMsg)}</td></tr>`;
       return;
@@ -17449,7 +17468,6 @@ function syncPxDotTableLayout(tbody) {
       </tr>`;
     }).join('');
   };
-
   const origShowPage = window.showPage;
   if (typeof origShowPage === 'function') {
     window.showPage = function(pageId, btn) {
